@@ -1,0 +1,109 @@
+:root {
+  font-family: Inter, Arial, sans-serif;
+  color: #f0edff;
+  background: #08090f;
+  color-scheme: dark;
+
+  --obsidian: #08090f;
+  --chrome: #222632;
+  --silver: #c6cedd;
+  --ultraviolet: #884dff;
+  --cyan: #00e5ff;
+  --pink: #ff42b3;
+  --holographic: #f0edff;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.reception {
+  min-height: 100svh;
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 15% 20%, #884dff33, transparent 55%),
+    radial-gradient(ellipse at 85% 75%, #00e5ff22, transparent 50%),
+    #08090f;
+}
+
+.ambient-light {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: radial-gradient(
+    ellipse at 80% 30%, #ff42b322, transparent 55%
+  );
+  animation: atmosphere 8s ease-in-out infinite alternate;
+}
+
+.membership-panel {
+  width: min(100%, 680px);
+  text-align: center;
+  padding: clamp(32px, 7vw, 80px);
+  border: 1px solid #c6cedd44;
+  border-radius: 32px;
+  background: linear-gradient(145deg, #222632aa, #08090fcc);
+  backdrop-filter: blur(24px);
+  box-shadow: 0 0 80px #884dff22;
+}
+
+.emblem {
+  font-size: 76px;
+  color: var(--cyan);
+  text-shadow: 0 0 30px var(--ultraviolet);
+}
+
+.house-name {
+  letter-spacing: .45em;
+  font-size: 12px;
+}
+
+h1 {
+  margin: 8px 0;
+  font-size: clamp(24px, 7vw, 68px);
+  letter-spacing: .08em;
+  background: linear-gradient(140deg, #fff, #9297ac, #fff, #c1aaff);
+  background-clip: text;
+  color: transparent;
+}
+
+.welcome {
+  color: #bdb5d1;
+}
+
+.status {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 32px;
+  font-size: 12px;
+  color: var(--silver);
+}
+
+.status-light {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--cyan);
+  box-shadow: 0 0 12px var(--cyan);
+}
+
+@keyframes atmosphere {
+  from { opacity: .3; }
+  to { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation: none !important;
+  }
+}
