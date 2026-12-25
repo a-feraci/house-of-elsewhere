@@ -310,7 +310,12 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   const blur=()=>keys.clear()
   const lockChange=()=>{locked=document.pointerLockElement===renderer.domElement;emit()}
   let drag=false,lastX=0,lastY=0,dragDistance=0
-  const pointerDown=(e:PointerEvent)=>{drag=true;dragDistance=0;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId)}
+  const pointerDown=(e:PointerEvent)=>{
+    if(document.pointerLockElement||!e.isPrimary)return
+    try{renderer.domElement.setPointerCapture(e.pointerId)}
+    catch{drag=false;return}
+    drag=true;dragDistance=0;lastX=e.clientX;lastY=e.clientY
+  }
   const pointerMove=(e:PointerEvent)=>{
     if(locked){yaw-=e.movementX*.0025;pitch=Math.max(-.9,Math.min(.8,pitch-e.movementY*.0025))}
     else if(drag){const dx=e.clientX-lastX,dy=e.clientY-lastY;dragDistance+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.004;pitch=Math.max(-.9,Math.min(.8,pitch-dy*.004));lastX=e.clientX;lastY=e.clientY}

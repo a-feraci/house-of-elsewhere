@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadSession, persist } from './games/session'
 import { soundOn } from './games/Sound'
-import Cabinet from './games/Cabinet'
+import WalletCabinet from './games/WalletCabinet'
 import { brand } from './components/brand'
 import MembershipTerminal from './auth/MembershipTerminal'
 import { useMembership } from './auth/useMembership'
@@ -13,7 +13,7 @@ import type { Destination, RoomId, View, WorldController, WorldState } from './w
 const destinations = {
   concierge: { name: 'Concierge', title: 'Welcome back, stranger.', body: 'Welcome to the House of Elsewhere. Please take your time finding your way around. If anything seems familiar, that is perfectly normal.', note: 'The concierge tilts its head. For a moment, it seems to recognize you.' },
   terminal: { name: 'Membership terminal', title: 'Establish membership', body: 'Personal membership and cross-device accounts are not active in this build. You can explore freely as a guest.', note: 'Account services will be connected in the authentication milestone.' },
-  gaming: { name: 'FATE//SYSTEM', title: 'The gaming floor', body: 'Explore the first showcase of the House’s original arcade cabinets.', note: 'Play three games with 500 practice credits. Your member wallet stays separate.' },
+  gaming: { name: 'FATE//SYSTEM', title: 'The gaming floor', body: 'Explore the first showcase of the House’s original arcade cabinets.', note: 'Start with practice credits or choose your member wallet inside a game. All credits are fictional.' },
   reception: { name: 'Reception', title: 'Return to reception', body: 'The concierge and membership terminal are waiting.', note: 'Your membership and wallet travel with you.' },
   legacy: { name: 'FateL00p.exe', title: 'FateL00p.exe', body: 'Practice cabinet', note: 'Fictional credits only.' },
   neon: { name: 'Neon Circuit', title: 'Neon Circuit', body: 'Practice cabinet', note: 'Fictional credits only.' },
@@ -100,8 +100,8 @@ export default function App() {
       </div>
       {(dialog||help||membership.recovery)&&<div className="overlay" onClick={()=>{setDialog(null);setHelp(false)}}>
         <section className={terminalOpen?'modal membership-modal':walletOpen?'modal wallet-modal':game?'modal game-modal':'modal'} role="dialog" aria-modal="true" aria-label={terminalOpen?'Membership terminal':walletOpen?'Credit wallet':help?'Controls':story?.name??'Elsewhere'} onClick={e=>e.stopPropagation()}>
-          <div className="modal-top"><span>{terminalOpen?'MEMBERSHIP TERMINAL':walletOpen?'PLAYER WALLET':help?'WORLD GUIDE':game?'FATE//SYSTEM  •  PRACTICE':story?.name}</span>{game&&soundButton}{!membership.recovery&&<button autoFocus className="close" onClick={()=>{setDialog(null);setHelp(false)}} aria-label="Close">×</button>}</div>
-          {terminalOpen?<MembershipTerminal membership={membership} onClose={()=>{setDialog(null);setHelp(false)}}/>:walletOpen?<WalletPanel wallet={wallet} member={Boolean(membership.profile)} onMembership={openMembership}/>:game?<Cabinet s={practice} commit={next=>{setPractice(next);persist(next)}} game={game} switchTo={setDialog}/>:help?<><h2>Make yourself at home.</h2><p>Move using WASD, arrow keys, or the directional buttons. Drag the scene to look around, or click it to lock the mouse. Escape releases the mouse. Press E near a destination to interact.</p><p>Switch camera perspective in the top toolbar. Reset position returns you to the starting point.</p></>:<><h2>{dialog==='concierge'&&membership.profile?'Welcome back, '+membership.profile.username+'.':story?.title}</h2><p>{story?.body}</p><p className="note">{story?.note}</p></>}
+          <div className="modal-top"><span>{terminalOpen?'MEMBERSHIP TERMINAL':walletOpen?'PLAYER WALLET':help?'WORLD GUIDE':game?'FATE//SYSTEM':story?.name}</span>{game&&soundButton}{!membership.recovery&&<button autoFocus className="close" onClick={()=>{setDialog(null);setHelp(false)}} aria-label="Close">×</button>}</div>
+          {terminalOpen?<MembershipTerminal membership={membership} onClose={()=>{setDialog(null);setHelp(false)}}/>:walletOpen?<WalletPanel wallet={wallet} member={Boolean(membership.profile)} onMembership={openMembership}/>:game?<WalletCabinet key={membership.profile?.id??'guest'} member={!!membership.profile} wallet={wallet} signIn={openMembership} practice={practice} savePractice={next=>{setPractice(next);persist(next)}} game={game} switchTo={setDialog}/>:help?<><h2>Make yourself at home.</h2><p>Move using WASD, arrow keys, or the directional buttons. Drag the scene to look around, or click it to lock the mouse. Escape releases the mouse. Press E near a destination to interact.</p><p>Switch camera perspective in the top toolbar. Reset position returns you to the starting point.</p></>:<><h2>{dialog==='concierge'&&membership.profile?'Welcome back, '+membership.profile.username+'.':story?.title}</h2><p>{story?.body}</p><p className="note">{story?.note}</p></>}
           {!terminalOpen&&!walletOpen&&!game&&<button className="primary" onClick={()=>{if(dialog==='gaming'){travel('gaming');return}if(dialog==='reception'){travel('reception');return}setDialog(null);setHelp(false)}}>{dialog==='gaming'?'Enter gaming floor':dialog==='reception'?'Return to reception':'Continue exploring'}</button>}
         </section>
       </div>}
