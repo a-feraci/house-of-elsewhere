@@ -1,0 +1,46 @@
+.room-nav.play-now{left:auto;right:5%;color:#121122;background:linear-gradient(120deg,#8cfff4,#ddaaff);font-weight:800;box-shadow:0 0 26px #34ffe540}
+.modal.game-modal{width:min(580px,100%);min-width:0;max-height:90svh;overflow:auto;padding:clamp(12px,3vw,24px);background:linear-gradient(135deg,#21213b,#0c0e1e 55%,#1d1634);border:1px solid #a4addb80}
+.machine{--lit:#72f5ff;--halo:#00cfff30;text-align:center;font-size:13px}
+.machine.neon{--lit:#ff98d6;--halo:#ff009940}
+.machine.quantum{--lit:#d0a2ff;--halo:#952bff55}
+.machine nav,.console,.glass{display:grid;gap:6px}
+.machine nav{grid-template-columns:repeat(3,1fr);margin:14px 0 0}
+.machine button,.machine select{border:1px solid #ffffff28;border-radius:10px;background:#12152a;padding:10px 2px;font-size:clamp(10px,2.7vw,13px);font-weight:650}
+.machine button:enabled:hover{filter:brightness(1.25);border-color:var(--lit)}
+.machine nav [aria-pressed=true]{border-color:var(--lit);color:var(--lit);background:var(--halo)}
+.marquee{padding:20px 0 15px;background:radial-gradient(ellipse at bottom,var(--halo),transparent 70%)}
+.machine small{display:block;text-transform:uppercase;font:600 10px monospace;letter-spacing:.14em;color:var(--lit)}
+.machine h2{font:bold italic clamp(24px,7.5vw,42px)/1.15 system-ui;letter-spacing:-.055em;margin:4px 0;text-shadow:0 0 18px var(--lit)}
+.quantum h2{font-family:Georgia,serif;font-weight:400;letter-spacing:-.025em}
+.glass{grid-template-columns:repeat(4,1fr);background:#080a18;padding:10px;box-shadow:0 0 24px var(--halo),inset 0 0 12px #000;border:1px solid var(--lit);border-radius:15px;overflow:hidden}
+.reels span,.vault button{display:grid;place-items:center;height:clamp(46px,9svh,76px);font-size:clamp(23px,7vw,40px);padding:0;border-radius:8px;background:linear-gradient(#141931,#36365b,#15182d);box-shadow:inset 0 1px #ffffff32}
+.reels .hit,.vault .picked{outline:2px solid var(--lit);background:var(--halo);box-shadow:0 0 14px var(--halo)}
+.rolling .reels span{animation:reel .6s ease-out both}
+.rolling .reels span:nth-child(4n+2){animation-duration:.71s}
+.rolling .reels span:nth-child(4n+3){animation-duration:.82s}
+.rolling .reels span:nth-child(4n){animation-duration:.94s}
+@keyframes reel{0%,55%{filter:blur(9px);transform:translateY(-65%)}85%{transform:translateY(7%)}100%{transform:none}}
+.cards{grid-template-columns:repeat(5,1fr);padding:18px 8px}
+.cards button{height:clamp(91px,25vw,147px);background:linear-gradient(135deg,white,#dad7fb);color:#19162c;font:bold clamp(20px,6vw,34px)/1.05 Georgia;border:2px solid transparent}
+.cards .red{color:#b40a57}
+.cards b{display:block;font-size:1.25em}
+.cards small{font-size:9px;letter-spacing:.04em;color:inherit;margin-top:6px}
+.cards .back{color:#ffbeda;background:repeating-linear-gradient(45deg,#43183d,#43183d 3px,#622752 4px,#622752 6px);border:3px double #ffb1dc}
+.cards [aria-pressed=true]{transform:translateY(-8px);border-color:var(--lit);box-shadow:0 0 17px #ff41ab}
+.rolling .cards button{animation:deal .35s ease-out}
+@keyframes deal{from{transform:rotateY(90deg)}}
+.vault button{color:var(--lit);background:radial-gradient(ellipse at bottom,#543983,#19162d);border-color:#946ac899}
+.vault .broken{color:#ff89ac;outline-color:#ff89ac}
+.vault .gem{color:#87fff3;text-shadow:0 0 16px cyan}
+.readout{font-weight:700;letter-spacing:.02em;padding:15px 0;color:var(--lit)}
+.console{grid-template-columns:1fr 1fr 1.5fr;align-items:center;border-block:1px solid #ffffff24;padding:12px 0}
+.console strong{font-size:23px}
+.console select{padding:4px 8px;margin-top:3px}
+.machine .fire,.machine .refill{background:linear-gradient(165deg,white,var(--lit) 65%);color:#101021;font-size:16px;min-height:52px;box-shadow:0 4px var(--halo),0 0 23px var(--halo);text-transform:uppercase;font-weight:850}
+.machine .fire:disabled{opacity:.55}
+.ticker button{margin:7px 2px;color:var(--lit);padding:6px}
+.machine details{text-align:left;padding:11px 4px;border-bottom:1px solid #ffffff20;line-height:1.65}
+.machine summary{cursor:pointer;color:#d9d8ee}
+.machine table{width:100%;text-align:center}
+.disclaimer{font-size:11px;color:#b1b3d3;margin-top:14px}
+@media(max-width:500px){.overlay:has(.game-modal){padding:8px}.game-modal .glass{gap:4px;padding-inline:5px}.machine .fire{font-size:13px}.machine small{letter-spacing:0}}

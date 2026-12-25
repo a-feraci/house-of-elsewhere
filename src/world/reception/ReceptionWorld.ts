@@ -215,7 +215,7 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
     cylinder(3.1,3.25,.18,chrome,0,.09,-6.3);cylinder(2.92,2.92,.025,black,0,.19,-6.3)
     ring(3.1,.058,cyan,0,.23,-6.3);ring(3.27,.025,violet,0,.09,-6.3)
     for(const x of [-4,4]) {box(.055,.035,25,cyan,x,.025,0);box(.035,.03,25,pink,x*1.065,.032,0)}
-    // Original cabinet silhouettes: actual cylindrical reel previews, no wager logic yet.
+    // Attract mode. The cabinet dialog handles gameplay.
     function cabinet(x:number,z:number,yaw:number,title:string,accent:THREE.Material,featured=false) {
       const g=new THREE.Group();g.position.set(x,featured ? .22 : 0,z);g.rotation.y=yaw;scene.add(g)
       const scale=featured?1.55:1;g.scale.setScalar(scale)
@@ -236,6 +236,7 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
       for(let j=-1;j<=1;j++){
         const reel=mesh(new THREE.CylinderGeometry(.22,.22,.36,24,1,true),reelmat,j*.42,1.94,.6,g)
         reel.rotation.z=Math.PI/2;reel.rotation.x=j*.7
+        animations.push(now=>{reel.rotation.x=j*.7+Math.floor(now/4000)*Math.PI/4+Math.min(1,Math.max(0,(now%4000-3100-j*120)/500))*Math.PI/4})
       }
       box(1.25,.05,.11,accent,0,1.66,.67,g);box(1.25,.05,.11,accent,0,2.21,.67,g)
       box(1.55,.2,1,chrome,0,1.12,.48,g)
@@ -304,6 +305,7 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   let frame=0,last=performance.now()
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
   function tick(now:number){
+    if(host.closest("[inert]")){keys.clear();last=now;frame=requestAnimationFrame(tick);return}
     const dt=Math.min((now-last)/1000,.04);last=now
     const look=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw))
     const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw))
