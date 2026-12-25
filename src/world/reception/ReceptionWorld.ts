@@ -3,11 +3,15 @@ import { display, polishedFloor, pendant } from './finish'
 import { brand } from '../../components/brand'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 
-export type Destination = 'concierge' | 'terminal' | 'gaming' | 'elevator' | 'reception' | 'legacy' | 'neon' | 'quantum'
-export type RoomId = 'reception' | 'gaming'
+import { defaultLook, items, names, nearest, pennies, spots, walkable } from '../../house/places'
+import type { Destination, Look, RoomId } from '../../house/places'
+import { person, release, toy } from '../../house/people'
+export type { Destination, RoomId } from '../../house/places'
 export type View = 'first' | 'third'
 export type WorldState = { nearby: Destination | null; locked: boolean }
 export interface WorldController {
+  position(): {x:number;z:number}
+  dress(look:Look):void
   reset(): void
   setView(view: View): void
   setMovement(key: string, pressed: boolean): void
@@ -15,21 +19,10 @@ export interface WorldController {
   dispose(): void
 }
 const colors = { cyan: 0x00e5ff, pink: 0xff42b3, violet: 0x884dff }
-const receptionTargets: { id: Destination; x: number; z: number; radius: number }[] = [
-  { id: 'concierge', x: 0, z: -4.9, radius: 3.6 },
-  { id: 'terminal', x: 6.5, z: 1.5, radius: 2.4 },
-  { id: 'gaming', x: -9.4, z: -13, radius: 3.3 },
-  { id: 'elevator', x: 9.4, z: -13, radius: 3.3 },
-]
-
 export function createReception(host: HTMLElement, onState: (s: WorldState) => void, onInteract: (id: Destination) => void, zone: RoomId = 'reception'): WorldController {
   const gaming = zone === 'gaming'
   const animations: Array<(now:number)=>void> = []
-  const targets: {id:Destination;x:number;z:number;radius:number}[] = gaming ? [
-    {id:'reception',x:0,z:13.0,radius:2.5},
-    {id:'legacy',x:0,z:-4.2,radius:2.8},
-    ...[-7,0,7].flatMap(z=>[{id:'neon' as const,x:-6.3,z,radius:2.3},{id:'quantum' as const,x:6.3,z,radius:2.3}]),
-  ] : receptionTargets
+  const prizes=zone==='prizes'
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x090913)
   scene.fog = new THREE.FogExp2(0x10091c, .018)
@@ -40,7 +33,7 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.domElement.className = 'world-canvas'
   renderer.domElement.tabIndex = 0
-  renderer.domElement.setAttribute('aria-label', '3D '+(gaming?'gaming floor':'reception lobby')+'. Drag or click to look, use WASD or the on-screen controls to move.')
+  renderer.domElement.setAttribute('aria-label', '3D '+(gaming?'gaming floor':prizes?'prize floor':'reception lobby')+'. Drag or click to look, use WASD or the on-screen controls to move.')
   host.appendChild(renderer.domElement)
   const camera = new THREE.PerspectiveCamera(65, 1, .1, 110)
   const pmrem = new THREE.PMREMGenerator(renderer)
@@ -132,7 +125,32 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   for(let x=-12;x<=12;x+=3) {
     box(.08,7.7,.12,x%2?pink:violet,x,4.7,-16.15)
   }
-  if (!gaming) {
+  if(prizes){
+    sign(['L O S T   &   F O U N D','REDEMPTION   •   FLOOR 03'],18,4.5,0,5.9,-15.8,'#ffdcb2')
+    box(8,1.03,2.2,dark,0,.52,-4.1)
+    box(8.25,.11,2.4,gold,0,1.1,-4.1)
+    sign(['CLAIM PRIZES'],6,1.3,0,.57,-2.98,'#ffedcc')
+    const collection=['bunny','cat','duck','star'] as const
+    collection.forEach((kind,i)=>{
+      const x=i*2.02-3.03
+      const figure=toy(kind)
+      figure.position.set(x,1.98,-4);figure.scale.setScalar(1.23);scene.add(figure)
+      ring(.79,.025,luminous[i%3],x,1.2,-4)
+      animations.push(t=>{figure.position.y=1.98+.06*Math.sin(t*.002+i);figure.rotation.y=.36*Math.sin(t*.001+i)})
+      const hoop=mesh(new THREE.TorusGeometry(1.33,.044,10,48),gold,x*1.6,3,-9)
+      const mascot=toy(kind);mascot.scale.setScalar(1.7);hoop.add(mascot)
+    })
+    for(const side of [-1,1]){
+      box(.12,5,.18,pink,side*2.5,2.5,15.85)
+      for(let j=0;j<5;j++){
+        const drape=cylinder(.86,.88,9,j%2?dark:violet,side*(7+j*1.5),4.5,-15)
+        drape.scale.z=.5
+      }
+    }
+    const back=sign(['RECEPTION','RETURN LIFT'],6,2,0,4.8,15.7,'#ffdcaa')
+    back.rotation.y=Math.PI
+    ring(3,.04,pink,0,.07,-3.5)
+  }else if (!gaming) {
   // Suspended ceiling feature: orbital rings.
   const orbit=new THREE.Group(); orbit.position.set(0,7.9,-4.7); scene.add(orbit)
   ring(5.1,.2,gold,0,0,0,orbit)
@@ -149,13 +167,10 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   ring(3.25,.055,cyan,0,1.24,-5)
   cylinder(3.48,3.31,.17,gold,0,1.42,-5)
   cylinder(3.01,3.01,.04,black,0,1.52,-5)
-  // Reception emblem and concierge: original stylized android.
-  const attendant=new THREE.Group(); attendant.position.set(0,1.52,-5); scene.add(attendant)
-  cylinder(.28,.43,.58,chrome,0,.3,0,attendant)
-  mesh(new THREE.SphereGeometry(.37,32,20),chrome,0,.94,0,attendant)
-  const visor=mesh(new THREE.SphereGeometry(.31,32,16),black,0,1.01,.14,attendant); visor.scale.set(1,.58,.42)
-  box(.38,.035,.05,cyan,0,1.02,.302,attendant)
-  ring(.45,.025,violet,0,1.45,0,attendant)
+  const concierge=person({...defaultLook,style:'Crop',hair:'#eccda1',outfit:'Gala',skin:'#a56749'})
+  const attendant=concierge.group
+  attendant.position.set(0,.38,-2.64);attendant.scale.setScalar(1.27);scene.add(attendant)
+  animations.push(t=>concierge.pose(t,false))
   for(const x of [-1.9,1.9]) {
     const screen=box(.95,.6,.1,black,x,1.9,-4.6); screen.rotation.x=-.2
     sign(['CHECK-IN'],.86,.3,x,1.91,-4.53,'#6feaff')
@@ -185,21 +200,22 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
     box(4.55,.042,3.8,black,x,.065,-12.7)
   }
   door(-9.4,'FATE//SYSTEM','GAMING FLOOR',cyan,'#80f3ff')
-  door(9.4,'TRANSIT','ELEVATOR',pink,'#ffa3e2')
+  door(9.4,'LOST & FOUND','PRIZE LIFT',pink,'#ffa3e2')
   // Kiosk with angled terminal display and illuminated base.
   const kiosk=new THREE.Group(); kiosk.position.set(6.5,0,1.5); kiosk.rotation.y=-.32; scene.add(kiosk)
   cylinder(.95,1.13,.16,chrome,0,.08,0,kiosk); ring(.92,.044,pink,0,.2,0,kiosk)
   box(.9,1.5,.65,dark,0,.95,0,kiosk); box(.12,1.35,.04,cyan,0,1,.34,kiosk)
   box(1.55,1.22,.24,chrome,0,2.05,0,kiosk); box(1.41,1.08,.06,black,0,2.05,.15,kiosk)
   sign(['MEMBERSHIP','CHECK-IN'],1.35,.66,0,2.06,.2,'#e0c1ff',kiosk)
-  // Preview arcade cabinets (scenery only).
+  // The three low-stake lobby machines.
   for(let i=0;i<3;i++) {
     const g=new THREE.Group(); g.position.set(-10.8,0,1.6+i*2.75); g.rotation.y=Math.PI/2; scene.add(g)
     box(1.35,.2,1.15,chrome,0,.1,0,g); box(1.15,2.45,.84,dark,0,1.42,0,g)
     box(1.04,1.06,.13,black,0,1.82,.49,g)
     const mat=luminous[i]; box(.9,.08,.17,mat,0,2.42,.5,g); box(.06,1.05,.13,mat,-.53,1.83,.55,g); box(.06,1.05,.13,mat,.53,1.83,.55,g)
-    sign(['FATE//'],.96,.45,0,2.58,.51,'#d9d9ff',g)
+    sign([names[pennies[i]].toUpperCase(),'1 CR'],1.52,.65,0,2.71,.56,'#fff1cb',g)
     for(let j=-1;j<=1;j++) box(.24,.42,.09,mat,j*.3,1.83,.58,g)
+    sign([['☾  ☾  ☾','♥  ♥  ♥','♦  ♦  ♦'][i]],1.23,.53,0,1.84,.65,'#ffffff',g)
     box(1.22,.18,.83,chrome,0,1,.55,g)
     for(let j=-1;j<=1;j++) cylinder(.08,.08,.055,mat,j*.3,1.12,.71,g)
   }
@@ -213,7 +229,7 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   cylinder(1.15,1.3,.35,chrome,-7.3,.18,9.1); ring(1.04,.05,cyan,-7.3,.42,9.1)
   mesh(new THREE.IcosahedronGeometry(.84,1),chrome,0,0,0,sculpture)
   const hoops=[0,1,2].map(i=>{const h=mesh(new THREE.TorusGeometry(1.35+i*.15,.034,10,64),luminous[i],0,0,0,sculpture); h.rotation.set(i*.9,i*.7,0); return h})
-  animations.push(now=>{sculpture.rotation.y=now*.00045;hoops.forEach((h,i)=>h.rotation.z=now*.0003*(i+1));attendant.position.y=1.52+Math.sin(now*.0017)*.025})
+  animations.push(now=>{sculpture.rotation.y=now*.00045;hoops.forEach((h,i)=>h.rotation.z=now*.0003*(i+1))})
   } else {
     // FATE//SYSTEM: a walkable showcase for the original game and future cabinets.
     const lightArc=new THREE.Group(); lightArc.position.set(0,7.9,-4.7); scene.add(lightArc)
@@ -291,18 +307,33 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   const dustGeo=new THREE.BufferGeometry(); dustGeo.setAttribute('position',new THREE.BufferAttribute(dust,3))
   const particles=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xb6befb,size:.025,transparent:true,opacity:.48})); scene.add(particles)
   // Player and exploratory camera.
-  const avatar=new THREE.Group(); scene.add(avatar); avatar.visible=false
-  cylinder(.27,.36,.72,dark,0,.83,0,avatar); mesh(new THREE.SphereGeometry(.24,24,16),chrome,0,1.49,0,avatar)
-  ring(.26,.027,cyan,0,1.49,0,avatar)
+  for(const {id,x,z} of spots[zone]){
+    if(!(id in items))continue
+    const relic=new THREE.Group();scene.add(relic);relic.position.set(x,.42,z)
+    if(id==='key'){
+      mesh(new THREE.TorusGeometry(.095,.023,8,20),gold,0,.12,0,relic)
+      box(.04,.26,.035,gold,0,-.1,0,relic);box(.1,.05,.04,gold,.05,-.19,0,relic)
+    }else if(id==='thread'||id==='token'){
+      mesh(new THREE.TorusGeometry(.14,id==='thread' ? .045:.02,12,30),id==='thread'?violet:chrome,0,0,0,relic)
+      if(id==='token')box(.11,.11,.035,champagne,0,0,0,relic).rotation.z=.785
+    }else{
+      box(.24,.34,.03,id==='echo'?cyan:ivory,0,0,0,relic)
+      for(let i=0;i<3;i++)box(.15,.015,.04,gold,0,.07-.063*i,0,relic)
+    }
+    ring(.32,.016,champagne,x,.075,z)
+    mesh(new THREE.OctahedronGeometry(.05),champagne,0,.36,0,relic)
+    animations.push(t=>{relic.rotation.y=t*.001;relic.position.y=.46+.05*Math.sin(t*.003)})
+  }
+  let model=person(defaultLook)
+  const avatar=new THREE.Group();scene.add(avatar);avatar.add(model.group);avatar.visible=false
   const pos=new THREE.Vector3(0,0,10.8)
   let yaw=0,pitch=-.035,view:View='first',locked=false,nearby:Destination|null=null
   const keys=new Set<string>()
-  const bounds=gaming?[{x:0,z:-6.3,r:3.25},...[-7,0,7].flatMap(z=>[{x:-8.4,z,r:1.4},{x:8.4,z,r:1.4}])]:[{x:0,z:-5,r:3.85},{x:6.5,z:1.5,r:1.05},{x:-7.3,z:9.1,r:1.4},{x:9,z:6,r:1.8},{x:9,z:10,r:1.8}]
-  const allowed=(x:number,z:number)=>Math.abs(x)<13.25&&z>-14.1&&z<15&&bounds.every(o=>Math.hypot(x-o.x,z-o.z)>o.r)
+  const allowed=walkable(zone)
   function emit(){onState({nearby,locked})}
   const interact=()=>{if(nearby){if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();keys.clear();onInteract(nearby)}}
   const keydown=(e:KeyboardEvent)=>{
-    if(document.querySelector('[aria-modal="true"]')||(e.target as HTMLElement)?.closest?.('input,button,textarea,select,[role="dialog"]'))return
+    if(document.querySelector('[aria-modal="true"]')||(e.target as HTMLElement)?.closest?.('input,textarea,select,[role="dialog"]'))return
     const k=e.key.toLowerCase(); if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','e','shift'].includes(k)){e.preventDefault();keys.add(k)}
     if(k==='e'&&!e.repeat)interact()
   }
@@ -332,8 +363,9 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   const observer=new ResizeObserver(resize);observer.observe(host);resize()
   let frame=0,last=performance.now()
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  let rendered=false
   function tick(now:number){
-    if(host.closest("[inert]")){keys.clear();last=now;frame=requestAnimationFrame(tick);return}
+    if(host.closest("[inert]")&&rendered){keys.clear();last=now;frame=requestAnimationFrame(tick);return}
     const dt=Math.min((now-last)/1000,.04);last=now
     const look=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw))
     const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw))
@@ -343,20 +375,21 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
     if(keys.has('a')||keys.has('arrowleft'))dir.sub(right)
     if(keys.has('d')||keys.has('arrowright'))dir.add(right)
     if(dir.lengthSq()){dir.normalize().multiplyScalar(dt*(keys.has('shift')?5.8:3.4));if(allowed(pos.x+dir.x,pos.z))pos.x+=dir.x;if(allowed(pos.x,pos.z+dir.z))pos.z+=dir.z}
-    avatar.position.copy(pos);avatar.rotation.y=yaw;avatar.visible=view==='third'
+    avatar.position.copy(pos);avatar.rotation.y=yaw+Math.PI
+    if(!reduced)model.pose(now,dir.lengthSq()>0)
+    avatar.visible=view==='third'
     const ray=new THREE.Vector3(look.x*Math.cos(pitch),Math.sin(pitch),look.z*Math.cos(pitch))
     if(view==='first'){camera.position.copy(pos).add(new THREE.Vector3(0,1.72,0));camera.lookAt(camera.position.clone().add(ray))}
     else {camera.position.copy(pos).addScaledVector(look,-3.1).add(new THREE.Vector3(0,2.65,0));camera.position.x=THREE.MathUtils.clamp(camera.position.x,-13.9,13.9);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-15.5,15.5);camera.lookAt(pos.clone().addScaledVector(ray,2).add(new THREE.Vector3(0,1.1,0)))}
-    let n:Destination|null=null,closest=Infinity
-    for(const t of targets){const d=Math.hypot(pos.x-t.x,pos.z-t.z);if(d<t.radius&&d<closest){n=t.id;closest=d}}
-    // Desk collision still permits interaction from its outer rim.
-    if(!gaming&&!n&&Math.hypot(pos.x,pos.z+5)<5.15)n='concierge'
+    const n=nearest(zone,pos.x,pos.z)
     if(n!==nearby){nearby=n;emit()}
     if(!reduced){animations.forEach(fn=>fn(now));particles.rotation.y=now*.000009}
-    renderer.render(scene,camera);frame=requestAnimationFrame(tick)
+    renderer.render(scene,camera);rendered=true;frame=requestAnimationFrame(tick)
   }
   frame=requestAnimationFrame(tick)
   return {
+    position(){return {x:pos.x,z:pos.z}},
+    dress(look){release(model.group);model=person(look);avatar.add(model.group)},
     reset(){pos.set(0,0,10.8);yaw=0;pitch=-.035;keys.clear()},
     setView(v){view=v},
     setMovement(k,pressed){if(pressed)keys.add(k);else keys.delete(k)},

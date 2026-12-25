@@ -4,10 +4,11 @@ import type { Wallet } from '../features/wallet/useWallet'
 import Cabinet from './Cabinet'
 import type { Game, Session } from './rules'
 
-type Board = Session & { revision:string }
+import PennyGame from '../house/PennyGame'
+import type { Penny } from '../house/places'
+type Board = Session & { revision:string;penny?:{reels:number[];paid:number} }
 type Props = {
-  game:Game
-  switchTo:(id:Game)=>void
+  game:Game|Penny
   practice:Session
   savePractice:(next:Session)=>void
   wallet:Wallet
@@ -15,22 +16,24 @@ type Props = {
   signIn:()=>void
 }
 
-export default function WalletCabinet({game,switchTo,practice,savePractice,wallet,member,signIn}:Props){
+export default function WalletCabinet({game,practice,savePractice,wallet,member,signIn}:Props){
+  const isPenny=game==='moon'||game==='berry'||game==='bell'
   const [board,setBoard]=useState<Board|null>(null)
   const [pending,setPending]=useState(false)
   const [error,setError]=useState(false)
   const sending=useRef(false)
 
-  async function request(index?:number):Promise<Session|null>{
+  async function request(index?:number):Promise<Board|null>{
     if(!supabase||!member||sending.current)return null
     sending.current=true
     setPending(true)
     setError(false)
     try {
-      const params=index===undefined?{}:{
+      const penny=index!==undefined&&isPenny
+      const params=index===undefined?{}:penny?{p_revision:board!.revision,p_game:game}:{
         p_revision:board!.revision,p_game:game,p_bet:board!.bet,p_index:index
       }
-      const {data,error}=await supabase.rpc('elsewhere_play',params)
+      const {data,error}=await supabase.rpc(penny?'elsewhere_penny':'elsewhere_play',params)
       if(error||!data||typeof data.revision!=='string'||!Number.isSafeInteger(data.credits))throw error
       setBoard(data)
       return data
@@ -59,9 +62,11 @@ export default function WalletCabinet({game,switchTo,practice,savePractice,walle
     </div>}
     {pending&&<div role="status" className="sync-status">Syncing wallet…</div>}
     <div inert={pending||error}>
-      {board?<Cabinet key="wallet" game={game} switchTo={switchTo} s={board}
+      {isPenny?<PennyGame key={board?'member':'practice'} id={game} balance={board?.credits??practice.credits}
+        spin={board?async()=>(await request(-1))?.penny??null:undefined}
+        refill={amount=>savePractice({...practice,credits:amount})}/>:board?<Cabinet key="wallet" game={game} s={board}
         commit={next=>setBoard({...board,bet:next.bet})} settle={request}/>:
-        <Cabinet key="practice" game={game} switchTo={switchTo} s={practice} commit={savePractice}/>}
+        <Cabinet key="practice" game={game} s={practice} commit={savePractice}/>}
     </div>
   </>
 }

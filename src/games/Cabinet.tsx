@@ -8,7 +8,7 @@ import './luxe.css'
 
 const ids=Object.keys(games) as Game[]
 const titles={legacy:'Orbital reels',neon:'Jacks or better',quantum:'Crystal vault'}
-export default function Cabinet({game,switchTo,s,commit,settle}:{game:Game,switchTo:(id:Game)=>void,s:Session,commit:(next:Session)=>void,settle?:(index:number)=>Promise<Session|null>}){
+export default function Cabinet({game,s,commit,settle}:{game:Game,s:Session,commit:(next:Session)=>void,settle?:(index:number)=>Promise<Session|null>}){
   const [celebration,setCelebration]=useState<{game:Game;amount:number;serial:number}|null>(null)
   const [busy,setBusy]=useState(false)
   const timer=useRef<number>(0)
@@ -37,7 +37,6 @@ export default function Cabinet({game,switchTo,s,commit,settle}:{game:Game,switc
   const amount=s.bet*ladder[s.picks.length]/10
   const action=slot?s.free?'Free spin':'Spin':poker?s.drawing?'Draw':'Deal':s.active?'Bank '+amount+' CR':'Start round'
   return <div className={'machine '+game+(busy?' rolling':'')}>
-    <nav aria-label="Choose a cabinet">{ids.map(id=><button key={id} disabled={busy} aria-pressed={game===id} onClick={()=>{setCelebration(null);switchTo(id)}}>{games[id]}</button>)}</nav>
     <div className="marquee"><i aria-hidden="true"/><i aria-hidden="true"/><small>0{ids.indexOf(game)+1}  /  {titles[game]}</small><h2>{games[game]}</h2></div>
     <div className={'glass '+(slot?'reels':poker?'cards':'vault')} aria-busy={busy}>
       {slot?s.reels.map((v,i)=><span key={i} className={s.hits.includes(i)?'hit':''}><Jewel index={v}/></span>):
@@ -62,7 +61,11 @@ export default function Cabinet({game,switchTo,s,commit,settle}:{game:Game,switc
       <div><small>Stake</small><select aria-label="Stake" disabled={locked||busy} value={s.bet} onChange={e=>commit({...s,bet:Number(e.target.value)})}>{[10,20,50].map(n=><option key={n}>{n}</option>)}</select></div>
       <button className="fire" disabled={busy||poor||(!slot&&!poker&&s.active&&!s.picks.length)} onClick={()=>act()}>{action}</button>
     </div>
-    <div className="ticker" inert={busy}>{s.free>0&&<button onClick={()=>switchTo('legacy')}>{s.free} free spins</button>}{s.drawing&&<button onClick={()=>switchTo('neon')}>Hand in play</button>}{s.active&&<button onClick={()=>switchTo('quantum')}>Next crystal • {ladder[s.picks.length+1]/10}×</button>}</div>
+    <div className="ticker">
+      {s.free>0&&<span>FateL00p · {s.free} free spins</span>}
+      {s.drawing&&<span>Neon Circuit · Hand in play</span>}
+      {s.active&&<span>Quantum · Next crystal {ladder[s.picks.length+1]/10}×</span>}
+    </div>
     {poor&&!locked&&!settle&&<button className="refill" onClick={()=>commit({...s,credits:500})}>Refill practice credits to 500</button>}
     {poor&&locked&&<div>Finish the open rounds above to change stakes.</div>}
     {poor&&!locked&&settle&&<div>Insufficient wallet credits. Lower the stake or switch to practice.</div>}

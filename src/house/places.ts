@@ -1,0 +1,68 @@
+export type RoomId='reception'|'gaming'|'prizes'
+export const rooms={reception:'Reception',gaming:'Gaming floor',prizes:'Lost & Found'}
+export const pennies=['moon','berry','bell'] as const
+export type Penny=typeof pennies[number]
+export const items={
+  key:['Room zero','A brass key with a warm tooth. “If the room is missing, slip the key under the door.”'],
+  note:['Carbon copy','A receipt for one extra minute, signed by you. The date is tomorrow.'],
+  echo:['Voice chip','The recording is almost silent. Then the concierge whispers, “Don’t let them hear you remember.”'],
+  token:['Two-headed token','One side shows the House. The other shows the same building underwater.'],
+  thread:['Loose thread','A violet thread leads out of a plush rabbit’s paw. Pull it and the elevator dings.'],
+  tag:['Luggage tag','The return address reads “Wherever you were going before you came here.”']
+}
+export const prizes={
+  bunny:['Velvet Hare','A lilac plush with one stitched star. It listens through both ears.',1],
+  cat:['Static Cat','The little black cat purrs in dial tones.',3],
+  duck:['Assistant Manager','A gold rubber duck with veto power over the weather.',5],
+  star:['Spare midnight','A fallen star that keeps a minute in reserve.',6]
+} as const
+export type Find=keyof typeof items
+export type Prize=keyof typeof prizes
+export type Destination=Find|Penny|'concierge'|'terminal'|'gaming'|'reception'|'legacy'|'neon'|'quantum'|'elevator'|'counter'
+export const names:Record<Destination,string>={
+  concierge:'Concierge',terminal:'Membership',gaming:'Gaming floor',reception:'Reception',elevator:'Prize lift',counter:'Claim prizes',
+  legacy:'FateL00p.exe',neon:'Neon Circuit',quantum:'Quantum Fracture',moon:'Moon Milk',berry:'Cherry Hex',bell:'Bellhop',
+  key:'Brass key',note:'Folded receipt',echo:'Voice chip',token:'Silver token',thread:'Violet thread',tag:'Luggage tag'
+}
+export type Target={id:Destination;x:number;z:number;radius:number}
+export const spots:Record<RoomId,Target[]>={
+  reception:[
+    {id:'concierge',x:0,z:-5,radius:5.2},{id:'terminal',x:6.5,z:1.5,radius:2.4},
+    {id:'gaming',x:-9.4,z:-13,radius:3.3},{id:'elevator',x:9.4,z:-13,radius:3.3},
+    ...pennies.map((id,i)=>({id,x:-9.6,z:1.6+i*2.75,radius:2.05})),
+    {id:'key',x:6.8,z:8,radius:1.65},{id:'note',x:-5,z:-8,radius:1.65}],
+  gaming:[
+    {id:'reception',x:0,z:13.7,radius:2.35},{id:'legacy',x:0,z:-4.2,radius:2.8},
+    ...[-7,0,7].flatMap(z=>[{id:'neon' as const,x:-6.3,z,radius:2.3},{id:'quantum' as const,x:6.3,z,radius:2.3}]),
+    {id:'echo',x:10,z:10,radius:1.65},{id:'token',x:-5,z:-11,radius:1.65}],
+  prizes:[{id:'counter',x:0,z:-2,radius:3.5},{id:'reception',x:0,z:13.7,radius:2.35},
+    {id:'thread',x:-8,z:0,radius:1.65},{id:'tag',x:7,z:-8,radius:1.65}]
+}
+export function nearest(room:RoomId,x:number,z:number){
+  let near:Destination|null=null,distance=Infinity
+  for(const t of spots[room]){
+    const d=Math.hypot(x-t.x,z-t.z)
+    if(d<t.radius&&d<distance){near=t.id;distance=d}
+  }
+  return near
+}
+export const defaultLook={shape:'Curved',skin:'#d99572',hair:'#ff3c8d',style:'Twin buns',outfit:'Midnight',eyes:'#41b7bd',carry:'' as Prize|''}
+export type Look=typeof defaultLook
+export function fresh(){
+  return {look:defaultLook,found:[] as Find[],owned:[] as Prize[],visited:['reception'] as RoomId[],seen:[] as Destination[]}
+}
+export type Progress=ReturnType<typeof fresh>
+export function readProgress(key:string):Progress{
+  try{
+    const data=JSON.parse(localStorage.getItem(key)??'null')
+    if(data?.look&&['found','owned','visited','seen'].every(k=>Array.isArray(data[k])))return {...data,look:{...defaultLook,...data.look}}
+  }catch{ /* private browsing */ }
+  return fresh()
+}
+
+export function walkable(room:RoomId){
+  const gaming=room==='gaming',prizes=room==='prizes'
+  const bounds=prizes?[-3,-1,1,3].map(x=>({x,z:-4.1,r:1.68})):gaming?[{x:0,z:-6.3,r:3.25},...[-7,0,7].flatMap(z=>[{x:-8.4,z,r:1.4},{x:8.4,z,r:1.4}])]:[...pennies.map((_,i)=>({x:-10.8,z:1.6+i*2.75,r:1.13})),{x:0,z:-5,r:3.85},{x:6.5,z:1.5,r:1.05},{x:-7.3,z:9.1,r:1.4},{x:9,z:6,r:1.8},{x:9,z:10,r:1.8}]
+  const allowed=(x:number,z:number)=>Math.abs(x)<13.25&&z>-14.1&&z<15&&bounds.every(o=>Math.hypot(x-o.x,z-o.z)>o.r)
+  return allowed
+}
