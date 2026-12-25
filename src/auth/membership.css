@@ -1,0 +1,19 @@
+.modal.membership-modal{max-width:530px;max-height:90svh;overflow:auto;scrollbar-color:#8263c3 #101221;background:radial-gradient(ellipse at 0 0,#884dff25,transparent 58%),linear-gradient(140deg,#24293d,#0a0d19);border-color:#afc7f44d}
+.terminal-header{display:flex;align-items:center;gap:13px;margin:18px 0 24px}
+.terminal-emblem{width:48px;height:48px;display:grid;place-items:center;flex-shrink:0;border:1px solid #97eaff66;border-radius:14px;background:linear-gradient(145deg,#9eefff21,#884dff28);font-size:34px;color:#baf7ff;box-shadow:0 0 23px #00e5ff21}
+.terminal-header small{color:#8fdcff;font-size:9px;letter-spacing:.22em}.terminal-header h2{font-size:clamp(22px,5vw,32px);margin:4px 0 0;line-height:1.13}
+.terminal-form{display:grid;gap:15px}.terminal-form label{display:grid;gap:6px;color:#d7d9e9;font-size:13px;font-weight:600}.terminal-form label small{font-size:11px;font-weight:400;color:#a5abc6;line-height:1.4}
+.terminal-form input{min-width:0;width:100%;font:inherit;font-size:16px;color:#f7f4ff;border:1px solid #a8b8ef45;background:#0b1021ca;padding:12px 13px;border-radius:10px;outline:none}.terminal-form input:focus{border-color:#00e5ff;box-shadow:0 0 0 3px #00e5ff16}.terminal-form input::placeholder{color:#8b92ac}
+.terminal-form .primary,.member-card .primary{margin-top:0;min-height:46px;background:linear-gradient(115deg,#6742e0,#a33caa);box-shadow:0 0 28px #884dff20}.primary:disabled{opacity:.56;cursor:wait}
+.terminal-nav{display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px}.terminal-link{border:0;background:none;color:#a8ddf5;text-decoration:underline;text-underline-offset:4px;font-size:12px;padding:8px 0}.terminal-link:hover{color:#fff}
+.modal .terminal-error,.modal .terminal-message,.terminal-info{font-size:13px;line-height:1.55;padding:12px;border-radius:10px;background:#161e33;border:1px solid #77c8f344;margin-top:16px}.modal .terminal-error{color:#ffc5da;border-color:#ff42b360;background:#411a35}.modal .terminal-message{color:#b8ffea;border-color:#83eab460;background:#102e31}
+.member-card{background:linear-gradient(135deg,#d6dfff22,#884dff17,#0b1429);border:1px solid #c4dbff55;border-radius:20px;padding:20px;position:relative;overflow:hidden}.card-top,.card-bottom{display:flex;justify-content:space-between;gap:10px;font-size:9px;font-weight:700;letter-spacing:.09em;color:#d4e4ff}.card-top span:last-child{color:#91ffff}.card-mark{color:#acffff;font-size:58px;line-height:1.2;text-shadow:0 0 22px #00e5ff99;margin:20px 0 5px}.member-card h3{font-size:27px;margin:0;color:#fff;overflow-wrap:anywhere}.modal .member-number{font-size:11px;letter-spacing:.15em;color:#bfc6e2;margin:6px 0 24px}.card-bottom{border-top:1px solid #c1d0ff33;padding-top:12px}.member-account{margin:18px 0}.member-account small{color:#a5adc8}.member-account p{margin:3px 0;overflow-wrap:anywhere;color:#e6eaff}.member-card .terminal-link{display:block;margin:6px auto 0}.guest.member-hud{cursor:pointer;max-width:180px;overflow:hidden;text-overflow:ellipsis}.guest.member-hud:hover{border-color:#00e5ff90}
+@media(max-width:760px){.guest.member-hud{display:flex;padding:8px;font-size:9px;max-width:96px;gap:5px}.guest.member-hud .live-dot{flex-shrink:0}.terminal-nav{justify-content:flex-start;column-gap:20px}}
+
+/* Chrome membership identity, using the official insignia. */
+.terminal-emblem img{width:40px;height:40px;object-fit:contain}
+.card-top{align-items:center}.card-top img{width:137px;height:auto;max-width:65%;display:block}
+.member-card{background:radial-gradient(ellipse at 85% 8%,#cdbbfa31,transparent 48%),radial-gradient(ellipse at 15% 68%,#50eaff11,transparent 50%),linear-gradient(145deg,#24293d,#0b1021)}
+.card-mark{margin:18px 0 10px;display:block;filter:drop-shadow(0 0 15px #ac9aff40)}
+.card-mark img{display:block;width:98px;height:98px;object-fit:contain}
+.member-card h3{font-family:Georgia,serif;letter-spacing:.025em}

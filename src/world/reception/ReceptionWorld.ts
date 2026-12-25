@@ -1,7 +1,9 @@
 import * as THREE from 'three'
+import { brand } from '../../components/brand'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 
-export type Destination = 'concierge' | 'terminal' | 'gaming' | 'elevator'
+export type Destination = 'concierge' | 'terminal' | 'gaming' | 'elevator' | 'reception' | 'legacy' | 'neon' | 'quantum'
+export type RoomId = 'reception' | 'gaming'
 export type View = 'first' | 'third'
 export type WorldState = { nearby: Destination | null; locked: boolean }
 export interface WorldController {
@@ -12,14 +14,21 @@ export interface WorldController {
   dispose(): void
 }
 const colors = { cyan: 0x00e5ff, pink: 0xff42b3, violet: 0x884dff }
-const targets: { id: Destination; x: number; z: number; radius: number }[] = [
+const receptionTargets: { id: Destination; x: number; z: number; radius: number }[] = [
   { id: 'concierge', x: 0, z: -4.9, radius: 3.6 },
   { id: 'terminal', x: 6.5, z: 1.5, radius: 2.4 },
   { id: 'gaming', x: -9.4, z: -13, radius: 3.3 },
   { id: 'elevator', x: 9.4, z: -13, radius: 3.3 },
 ]
 
-export function createReception(host: HTMLElement, onState: (s: WorldState) => void, onInteract: (id: Destination) => void): WorldController {
+export function createReception(host: HTMLElement, onState: (s: WorldState) => void, onInteract: (id: Destination) => void, zone: RoomId = 'reception'): WorldController {
+  const gaming = zone === 'gaming'
+  const animations: Array<(now:number)=>void> = []
+  const targets: {id:Destination;x:number;z:number;radius:number}[] = gaming ? [
+    {id:'reception',x:0,z:13.0,radius:2.5},
+    {id:'legacy',x:0,z:-4.2,radius:2.8},
+    ...[-7,0,7].flatMap(z=>[{id:'neon' as const,x:-6.3,z,radius:2.3},{id:'quantum' as const,x:6.3,z,radius:2.3}]),
+  ] : receptionTargets
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x090913)
   scene.fog = new THREE.FogExp2(0x10091c, .018)
@@ -30,7 +39,7 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   renderer.outputColorSpace = THREE.SRGBColorSpace
   renderer.domElement.className = 'world-canvas'
   renderer.domElement.tabIndex = 0
-  renderer.domElement.setAttribute('aria-label', '3D reception lobby. Drag or click to look, use WASD or the on-screen controls to move.')
+  renderer.domElement.setAttribute('aria-label', '3D '+(gaming?'gaming floor':'reception lobby')+'. Drag or click to look, use WASD or the on-screen controls to move.')
   host.appendChild(renderer.domElement)
   const camera = new THREE.PerspectiveCamera(65, 1, .1, 110)
   const pmrem = new THREE.PMREMGenerator(renderer)
@@ -111,6 +120,7 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   for(let x=-12;x<=12;x+=3) {
     box(.08,7.7,.12,x%2?pink:violet,x,4.7,-16.15)
   }
+  if (!gaming) {
   // Suspended ceiling feature: orbital rings.
   const orbit=new THREE.Group(); orbit.position.set(0,7.9,-4.7); scene.add(orbit)
   ring(5.1,.2,chrome,0,0,0,orbit)
@@ -138,13 +148,19 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
     const screen=box(.95,.6,.1,black,x,1.9,-4.6); screen.rotation.x=-.2
     sign(['CHECK-IN'],.86,.3,x,1.91,-4.53,'#6feaff')
   }
-  // Back-wall branding: layered metallic portal.
-  const wallLogo=new THREE.Group(); wallLogo.position.set(0,5.3,-15.75); scene.add(wallLogo)
-  const logoOuter=mesh(new THREE.TorusGeometry(2.2,.12,12,64),chrome,0,0,0,wallLogo)
-  logoOuter.scale.y=1.08
-  mesh(new THREE.TorusGeometry(1.92,.035,12,64),violet,0,0,.12,wallLogo)
-  const diamond=mesh(new THREE.OctahedronGeometry(1.2),chrome,0,0,.17,wallLogo); diamond.scale.set(.72,1.3,.5)
-  sign(['THE HOUSE OF','E L S E W H E R E'],12,2,0,2.65,-15.9,'#d9dbff')
+  // Official House identity mounted as an illuminated chrome-backed wall sign.
+  box(10.75,6.35,.10,chrome,0,5.04,-16.05)
+  box(10.62,6.22,.12,black,0,5.04,-15.94)
+  const brandTexture=new THREE.TextureLoader().load(brand.lockup)
+  brandTexture.colorSpace=THREE.SRGBColorSpace
+  const brandMaterial=new THREE.MeshBasicMaterial({map:brandTexture,transparent:true,toneMapped:false,depthWrite:false})
+  mesh(new THREE.PlaneGeometry(10.4,10.4*800/1360),brandMaterial,0,5.04,-15.86)
+  const deskMark=new THREE.TextureLoader().load(brand.mark)
+  deskMark.colorSpace=THREE.SRGBColorSpace
+  mesh(new THREE.PlaneGeometry(.82,.79),new THREE.MeshBasicMaterial({map:deskMark,transparent:true,depthWrite:false,toneMapped:false}),0,.86,-1.61)
+  // Narrow accent strips highlight the plaque without changing the brand palette.
+  box(10.72,.045,.12,violet,0,8.27,-15.82)
+  box(10.72,.045,.12,cyan,0,1.81,-15.82)
   // Doors and vestibules.
   function door(x: number, label: string, sub: string, m: THREE.Material, color: string) {
     box(5.2,5.9,.6,dark,x,2.95,-15.7)
@@ -185,6 +201,66 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   cylinder(1.15,1.3,.35,chrome,-7.3,.18,9.1); ring(1.04,.05,cyan,-7.3,.42,9.1)
   mesh(new THREE.IcosahedronGeometry(.84,1),chrome,0,0,0,sculpture)
   const hoops=[0,1,2].map(i=>{const h=mesh(new THREE.TorusGeometry(1.35+i*.15,.034,10,64),luminous[i],0,0,0,sculpture); h.rotation.set(i*.9,i*.7,0); return h})
+  animations.push(now=>{sculpture.rotation.y=now*.00045;hoops.forEach((h,i)=>h.rotation.z=now*.0003*(i+1));attendant.position.y=1.52+Math.sin(now*.0017)*.025})
+  } else {
+    // FATE//SYSTEM: a walkable showcase for the original game and future cabinets.
+    const lightArc=new THREE.Group(); lightArc.position.set(0,7.9,-4.7); scene.add(lightArc)
+    ring(5.25,.23,chrome,0,0,0,lightArc);ring(5.05,.062,pink,0,-.15,0,lightArc)
+    ring(3.98,.16,chrome,0,-.35,0,lightArc);ring(3.83,.05,cyan,0,-.47,0,lightArc)
+    for(let a=0;a<Math.PI*2;a+=Math.PI/10) cylinder(.075,.075,1.5,chrome,Math.cos(a)*5.25,.95,Math.sin(a)*5.25,lightArc)
+    box(11,4.4,.2,chrome,0,5.65,-16.02);box(10.83,4.22,.25,black,0,5.65,-15.89)
+    sign(['F A T E // S Y S T E M','GAMING FLOOR'],10.6,2.8,0,5.65,-15.69,'#d4e7ff')
+    box(11,.055,.15,cyan,0,7.9,-15.64);box(11,.055,.15,pink,0,3.44,-15.64)
+    // A glowing central walkway and a dark pedestal make the legacy cabinet the visual focus.
+    cylinder(3.1,3.25,.18,chrome,0,.09,-6.3);cylinder(2.92,2.92,.025,black,0,.19,-6.3)
+    ring(3.1,.058,cyan,0,.23,-6.3);ring(3.27,.025,violet,0,.09,-6.3)
+    for(const x of [-4,4]) {box(.055,.035,25,cyan,x,.025,0);box(.035,.03,25,pink,x*1.065,.032,0)}
+    // Original cabinet silhouettes: actual cylindrical reel previews, no wager logic yet.
+    function cabinet(x:number,z:number,yaw:number,title:string,accent:THREE.Material,featured=false) {
+      const g=new THREE.Group();g.position.set(x,featured ? .22 : 0,z);g.rotation.y=yaw;scene.add(g)
+      const scale=featured?1.55:1;g.scale.setScalar(scale)
+      box(1.7,.18,1.25,chrome,0,.09,0,g)
+      box(1.43,2.65,1.02,dark,0,1.51,0,g)
+      box(1.55,.48,1.04,chrome,0,2.98,0,g);box(1.41,.39,.08,black,0,2.98,.56,g)
+      sign([title],1.39,.36,0,2.99,.62,featured?'#d7ecff':'#c8a9ff',g)
+      box(1.45,.065,.1,accent,0,2.75,.6,g)
+      box(1.36,1.18,.06,black,0,1.93,.55,g)
+      for(const side of [-1,1])box(.045,1.18,.12,accent,side*.71,1.93,.6,g)
+      // Create an idle reel texture with abstract symbols, not a playable paytable.
+      const strip=document.createElement('canvas');strip.width=128;strip.height=512
+      const ctx=strip.getContext('2d')!;ctx.fillStyle='#171b30';ctx.fillRect(0,0,128,512)
+      const symbols=['◇','✦','○','7','△','✧','✴','∞']
+      symbols.forEach((symbol,i)=>{ctx.fillStyle=i%2?'#ffc4ed':'#c3f8ff';ctx.font='bold 42px Arial';ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillText(symbol,64,i*64+32);ctx.strokeStyle='#6a5679';ctx.strokeRect(0,i*64,128,64)})
+      const texture=new THREE.CanvasTexture(strip);texture.colorSpace=THREE.SRGBColorSpace
+      const reelmat=new THREE.MeshBasicMaterial({map:texture,toneMapped:false})
+      for(let j=-1;j<=1;j++){
+        const reel=mesh(new THREE.CylinderGeometry(.22,.22,.36,24,1,true),reelmat,j*.42,1.94,.6,g)
+        reel.rotation.z=Math.PI/2;reel.rotation.x=j*.7
+      }
+      box(1.25,.05,.11,accent,0,1.66,.67,g);box(1.25,.05,.11,accent,0,2.21,.67,g)
+      box(1.55,.2,1,chrome,0,1.12,.48,g)
+      for(let j=-1;j<=1;j++)cylinder(.095,.095,.065,j===1?pink:accent,j*.34,1.25,.75,g)
+      box(.12,.77,.08,accent,0,.49,.56,g)
+      if(featured) {
+        const crown=mesh(new THREE.TorusGeometry(.54,.045,12,48),accent,0,3.75,0,g);crown.rotation.y=.15
+        mesh(new THREE.OctahedronGeometry(.35),chrome,0,3.75,0,g)
+        animations.push(now=>{crown.rotation.z=now*.00035})
+      }
+    }
+    cabinet(0,-6.3,0,'FateL00p.exe',cyan,true)
+    for(const z of [-7,0,7]) {cabinet(-8.4,z,Math.PI/2,'NEON CIRCUIT',pink);cabinet(8.4,z,-Math.PI/2,'QUANTUM',violet)}
+    // Physical return portal on the southern wall.
+    const exit=new THREE.Group();exit.position.set(0,0,15.7);exit.rotation.y=Math.PI;scene.add(exit)
+    box(5.2,5.9,.5,chrome,0,2.95,0,exit);box(4.9,5.6,.55,black,0,2.8,.05,exit)
+    for(const dx of [-2.28,2.28])box(.075,5.3,.1,cyan,dx,2.65,.37,exit)
+    box(4.6,.075,.1,cyan,0,5.3,.37,exit);sign(['RECEPTION','RETURN TO THE LOBBY'],5.2,1.1,0,6.15,.4,'#b0f6ff',exit)
+    // Accent pods make the arcade wings feel like connected districts.
+    for(const side of [-1,1])for(const z of [-10.5,3.5]){
+      cylinder(.64,.75,.22,chrome,side*11.5,.11,z);ring(.62,.04,side===-1?pink:violet,side*11.5,.25,z)
+      const orb=mesh(new THREE.IcosahedronGeometry(.46,1),side===-1?pink:violet,side*11.5,1.5,z)
+      animations.push(now=>{orb.rotation.y=now*.00055;orb.position.y=1.5+Math.sin(now*.0015+z)*.14})
+    }
+  }
   // Fine dust points provide depth without obscuring navigation.
   const dust=new Float32Array(450*3)
   for(let i=0;i<dust.length;i+=3){dust[i]=(Math.random()-.5)*27; dust[i+1]=Math.random()*8.5+.3; dust[i+2]=(Math.random()-.5)*29}
@@ -197,12 +273,12 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   const pos=new THREE.Vector3(0,0,10.8)
   let yaw=0,pitch=-.035,view:View='first',locked=false,nearby:Destination|null=null
   const keys=new Set<string>()
-  const bounds=[{x:0,z:-5,r:3.85},{x:6.5,z:1.5,r:1.05},{x:-7.3,z:9.1,r:1.4},{x:9,z:6,r:1.8},{x:9,z:10,r:1.8}]
+  const bounds=gaming?[{x:0,z:-6.3,r:3.25},...[-7,0,7].flatMap(z=>[{x:-8.4,z,r:1.4},{x:8.4,z,r:1.4}])]:[{x:0,z:-5,r:3.85},{x:6.5,z:1.5,r:1.05},{x:-7.3,z:9.1,r:1.4},{x:9,z:6,r:1.8},{x:9,z:10,r:1.8}]
   const allowed=(x:number,z:number)=>Math.abs(x)<13.25&&z>-14.1&&z<15&&bounds.every(o=>Math.hypot(x-o.x,z-o.z)>o.r)
   function emit(){onState({nearby,locked})}
   const interact=()=>{if(nearby){if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();keys.clear();onInteract(nearby)}}
   const keydown=(e:KeyboardEvent)=>{
-    if((e.target as HTMLElement)?.closest?.('input,button,textarea,select,[role="dialog"]'))return
+    if(document.querySelector('[aria-modal="true"]')||(e.target as HTMLElement)?.closest?.('input,button,textarea,select,[role="dialog"]'))return
     const k=e.key.toLowerCase(); if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','e','shift'].includes(k)){e.preventDefault();keys.add(k)}
     if(k==='e'&&!e.repeat)interact()
   }
@@ -244,9 +320,9 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
     let n:Destination|null=null,closest=Infinity
     for(const t of targets){const d=Math.hypot(pos.x-t.x,pos.z-t.z);if(d<t.radius&&d<closest){n=t.id;closest=d}}
     // Desk collision still permits interaction from its outer rim.
-    if(!n&&Math.hypot(pos.x,pos.z+5)<5.15)n='concierge'
+    if(!gaming&&!n&&Math.hypot(pos.x,pos.z+5)<5.15)n='concierge'
     if(n!==nearby){nearby=n;emit()}
-    if(!reduced){diamond.rotation.y=now*.0005;sculpture.rotation.y=now*.00045;hoops.forEach((h,i)=>h.rotation.z=now*.0003*(i+1));attendant.position.y=1.52+Math.sin(now*.0017)*.025;particles.rotation.y=now*.000009}
+    if(!reduced){animations.forEach(fn=>fn(now));particles.rotation.y=now*.000009}
     renderer.render(scene,camera);frame=requestAnimationFrame(tick)
   }
   frame=requestAnimationFrame(tick)
