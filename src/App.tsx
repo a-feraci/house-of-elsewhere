@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { loadSession, persist } from './games/session'
+import { soundOn } from './games/Sound'
 import Cabinet from './games/Cabinet'
 import { brand } from './components/brand'
 import MembershipTerminal from './auth/MembershipTerminal'
@@ -31,6 +32,9 @@ export default function App() {
   const [view,setView] = useState<View>('first')
   const [dialog,setDialog] = useState<Destination | 'wallet' | null>(null)
   const [failure,setFailure] = useState(false)
+  const [audible,setAudible]=useState(false)
+  const soundButton=<button className="hud-button sound" aria-label="Sound effects" aria-pressed={audible} onClick={()=>setAudible(soundOn(!audible))}>{audible?'Sound on':'Sound off'}</button>
+  useEffect(()=>()=>{soundOn(false)},[])
   const [help,setHelp] = useState(false)
   useEffect(()=>{
     if(!host.current)return
@@ -68,6 +72,7 @@ export default function App() {
       <header className="hud-top">
         <div className="wordmark"><img className="brand-emblem" src={brand.mark} alt="" aria-hidden="true"/><h1 className="brand-logotype"><img src={brand.wordmark} alt="The House of Elsewhere"/></h1></div>
         <div className="hud-actions">
+          {soundButton}
           <button className="hud-button wallet-hud" aria-label="Open credit wallet" onClick={openWallet}><span>{wallet.balance===null?'—':wallet.balance.toLocaleString()}</span> CR</button>
           <button className="guest member-hud" onClick={openMembership} title="Open membership terminal"><span className="live-dot"/>{membership.profile?.username??(membership.session?'MEMBER':'GUEST')}</button>
           <button className="hud-button" onClick={()=>setView(v=>v==='first'?'third':'first')}>{view==='first'?'1ST':'3RD'} PERSON</button>
@@ -95,7 +100,7 @@ export default function App() {
       </div>
       {(dialog||help||membership.recovery)&&<div className="overlay" onClick={()=>{setDialog(null);setHelp(false)}}>
         <section className={terminalOpen?'modal membership-modal':walletOpen?'modal wallet-modal':game?'modal game-modal':'modal'} role="dialog" aria-modal="true" aria-label={terminalOpen?'Membership terminal':walletOpen?'Credit wallet':help?'Controls':story?.name??'Elsewhere'} onClick={e=>e.stopPropagation()}>
-          <div className="modal-top"><span>{terminalOpen?'MEMBERSHIP TERMINAL':walletOpen?'PLAYER WALLET':help?'WORLD GUIDE':game?'FATE//SYSTEM  •  PRACTICE':story?.name}</span>{!membership.recovery&&<button autoFocus className="close" onClick={()=>{setDialog(null);setHelp(false)}} aria-label="Close">×</button>}</div>
+          <div className="modal-top"><span>{terminalOpen?'MEMBERSHIP TERMINAL':walletOpen?'PLAYER WALLET':help?'WORLD GUIDE':game?'FATE//SYSTEM  •  PRACTICE':story?.name}</span>{game&&soundButton}{!membership.recovery&&<button autoFocus className="close" onClick={()=>{setDialog(null);setHelp(false)}} aria-label="Close">×</button>}</div>
           {terminalOpen?<MembershipTerminal membership={membership} onClose={()=>{setDialog(null);setHelp(false)}}/>:walletOpen?<WalletPanel wallet={wallet} member={Boolean(membership.profile)} onMembership={openMembership}/>:game?<Cabinet s={practice} commit={next=>{setPractice(next);persist(next)}} game={game} switchTo={setDialog}/>:help?<><h2>Make yourself at home.</h2><p>Move using WASD, arrow keys, or the directional buttons. Drag the scene to look around, or click it to lock the mouse. Escape releases the mouse. Press E near a destination to interact.</p><p>Switch camera perspective in the top toolbar. Reset position returns you to the starting point.</p></>:<><h2>{dialog==='concierge'&&membership.profile?'Welcome back, '+membership.profile.username+'.':story?.title}</h2><p>{story?.body}</p><p className="note">{story?.note}</p></>}
           {!terminalOpen&&!walletOpen&&!game&&<button className="primary" onClick={()=>{if(dialog==='gaming'){travel('gaming');return}if(dialog==='reception'){travel('reception');return}setDialog(null);setHelp(false)}}>{dialog==='gaming'?'Enter gaming floor':dialog==='reception'?'Return to reception':'Continue exploring'}</button>}
         </section>

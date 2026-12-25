@@ -1,0 +1,62 @@
+/* Shared House trim */
+.elsewhere .hud-button,.elsewhere .guest,.elsewhere .direction{
+  background:linear-gradient(155deg,#211e31ed,#0a0b16e8);border-color:#eac79052;
+  box-shadow:inset 0 1px #fff1,0 5px 18px #0004;backdrop-filter:blur(10px)
+}
+.elsewhere .play-now,.elsewhere .interact,.elsewhere .primary{
+  color:#24121b;background:linear-gradient(117deg,#ca9666,#fff0c6 43%,#dbad77);
+  border-color:#ffe5ad;box-shadow:0 3px 18px #eaaa5536;font-weight:700
+}
+.elsewhere .location-marker{background:#ffdfa3;box-shadow:0 0 15px #ffc066}
+.elsewhere .modal,.elsewhere .fallback{border:1px solid #c599626e;background:radial-gradient(ellipse at top,#342439,#12101e 62%);box-shadow:inset 0 0 0 4px #100c1a, inset 0 0 0 5px #ecc69125,0 26px 80px #0009}
+.elsewhere .modal-top,.elsewhere .sound[aria-pressed=true]{color:#f3d096}
+.modal-top .sound{margin-left:auto;margin-right:10px;font-size:10px;padding:7px}
+@media(max-width:880px){.hud-actions .sound{position:absolute;right:5%;top:92px;padding:7px;font-size:10px}}
+@media(max-width:760px){.hud-actions .sound{top:60px}}
+@media(max-width:520px){.hud-actions .sound{top:13px}}
+/* Game surrounds */
+.game-modal:has(.legacy){background:radial-gradient(ellipse at 40% 0,#153458,#080e24 61%);border-color:#7adaff88}
+.game-modal:has(.neon){background:radial-gradient(ellipse at top,#5e142e,#200817 65%);border-color:#f7cb8c}
+.game-modal:has(.quantum){background:linear-gradient(132deg,#151936,#381855 44%,#0f0c25 78%);border-color:#b290ff}
+.machine .jewel{width:clamp(36px,7.8svh,64px);max-width:90%;filter:drop-shadow(0 0 5px color-mix(in srgb,currentColor 42%,transparent))}
+.machine td .jewel{width:30px}
+.machine .marquee{position:relative;isolation:isolate;overflow:hidden;padding:22px 0 18px;margin:6px 0}
+.marquee i{position:absolute;top:50%;left:0;transform:translate(-35%,-50%);width:24%;aspect-ratio:1;z-index:-1}
+.marquee i+i{right:0;left:auto;transform:translate(35%,-50%) scaleX(-1)}
+.legacy .marquee{background:radial-gradient(1px 1px at 32% 24%,#fff,transparent) 0 0/44px 36px,radial-gradient(1px 1px at 10% 63%,#86e9ff,transparent) 0 0/29px 25px,radial-gradient(ellipse at bottom,#08759175,transparent 75%)}
+.legacy .marquee i{border-radius:50%;background:repeating-linear-gradient(172deg,#0f163d55 0 6%,#48176b33 7% 9%),radial-gradient(circle at 22% 42%,#0c1031 34%,#60349a 54%,#61eaff 68%,#fff 69%,#14203c 72%);box-shadow:0 0 32px #69dbff70}
+.legacy .marquee i:after{content:"";position:absolute;inset:40% -29%;border-radius:100%;border-bottom:4px double #76ffee;transform:rotate(-19deg)}
+.legacy h2{font:italic 900 clamp(25px,7vw,44px)/1.1 monospace;letter-spacing:-.07em;text-shadow:2px 2px #5957db,0 0 25px #00e8ff}
+.legacy .reels{border:3px double #80dcffb8;border-radius:20px;padding:10px;gap:5px}
+.legacy .reels span{background:linear-gradient(#080e27,#213454 51%,#0f1630);box-shadow:inset 0 1px #95eaff55,inset 0 -2px #070c20}
+.legacy .reels .hit{background:radial-gradient(ellipse,#199899,#0c2445);outline:1px solid #89ffff}
+.legacy .reels .hit .jewel{animation:shine 1.25s ease-in-out 2}
+@keyframes shine{50%{transform:scale(1.09);filter:drop-shadow(0 0 7px #8fffff)}}
+.neon{--lit:#ffcf89;--halo:#fb305137}
+.neon h2{font:italic 500 clamp(30px,7vw,47px)/1 Georgia;letter-spacing:-.035em;text-shadow:0 0 7px #ff4c90,0 0 24px #ff4588;color:#ffe8d2}
+.neon .marquee i{background:repeating-conic-gradient(from 0deg,#fed098aa 0 1deg,transparent 1deg 8deg);mask-image:radial-gradient(circle,#000 16%,transparent 72%)}
+.neon .cards{padding-block:31px;background:repeating-linear-gradient(45deg,#ffdfae06 0 1px,transparent 1px 3px),radial-gradient(ellipse,#941437,#440c21 81%);border:4px double #ffcb80;border-radius:12px 12px 42px 42px;box-shadow:inset 0 0 30px #230314}
+.neon .cards button{background:linear-gradient(120deg,#fffef6,#ffedce);box-shadow:0 5px 9px #200719a8}
+.neon .cards .red{color:#ac0c34}
+.neon .cards .back{background:repeating-linear-gradient(45deg,transparent 0 7px,#ffcd783d 7px 8px),repeating-linear-gradient(-45deg,#44132a 0 7px,#ad573e 7px 8px);border:4px double #ffd7a1;color:#ffe4aa}
+.neon .cards [aria-pressed=true]{box-shadow:0 0 0 2px #ffd389,0 0 21px #ffb14a}
+.quantum{--lit:#8affeb;--halo:#6b32ef44}
+.quantum .marquee i{background:conic-gradient(from 18deg,#ffffff,#8651ff,#110c39,#91fff6,#482bc7,#dcafff,#26145d,#a798ff);clip-path:polygon(50% 0,64% 30%,100% 48%,61% 66%,50% 100%,35% 68%,0 50%,33% 32%)}
+.quantum .marquee{background:radial-gradient(ellipse at bottom,#865dff88,transparent 66%)}
+.quantum h2{color:#f6efff;text-shadow:0 0 18px #a970ff}
+.quantum .vault{border:1px solid #bd8bff77;background:#0a062380;gap:7px}
+.quantum .vault button{border-radius:2px;clip-path:polygon(10% 0,100% 0,100% 80%,90% 100%,0 100%,0 20%);background:conic-gradient(from 50deg,#514097,#302261,#5b35a4,#271e54,#483287,#514097)}
+.quantum .vault .gem{background:radial-gradient(ellipse,#1a838a,#162047)}
+.quantum .vault .broken{background:radial-gradient(ellipse,#8d174d,#301339)}
+.quantum .vault .picked{box-shadow:inset 0 0 0 2px currentColor,inset 0 0 18px currentColor}
+.vault .jewel{width:clamp(34px,6svh,54px)}
+.vault .picked .jewel{animation:deal .32s ease-out}
+.machine .readout{position:relative}
+.prize{position:absolute;bottom:100%;left:0;right:0;pointer-events:none;animation:award 1.65s both}
+.prize b{display:inline-block;color:#fff3cd;border:1px solid #f9d288;background:#1d1028ed;border-radius:40px;padding:8px 21px;box-shadow:0 0 28px #ffac5744;font:700 21px Georgia}
+.prize i{position:absolute;bottom:0;background:#ffeca7;width:5px;height:9px;animation:spark 1.18s both}
+.prize i:nth-child(odd){background:var(--lit);height:5px}
+@keyframes spark{0%{opacity:0}35%{opacity:1;transform:translateY(-95px) rotate(190deg)}100%{opacity:0;transform:translateY(15px) rotate(390deg)}}
+@keyframes award{0%,100%{opacity:0}18%,78%{opacity:1;transform:translateY(-16px)}}
+@media(prefers-reduced-motion:reduce){.prize{display:none}}
+@media(max-width:520px){.machine .marquee i{width:17%}.machine h2{font-size:clamp(21px,6.7vw,32px)}.machine .jewel{max-height:44px}.modal-top .sound{font-size:9px;margin-right:0}.game-modal .modal-top{font-size:9px;letter-spacing:.08em}}

@@ -1,4 +1,5 @@
 import * as THREE from 'three'
+import { display, polishedFloor, pendant } from './finish'
 import { brand } from '../../components/brand'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 
@@ -88,11 +89,22 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
     const light=new THREE.PointLight(c,50,23,2); light.position.set(x,4,z); scene.add(light)
   }
   // Floor, inlaid circuit paths, peripheral shell.
-  box(30,.35,35,dark,0,-.18,0)
-  for(let i=-14;i<=14;i+=2) {
-    box(.026,.014,34,ivory,i,.012,0)
+  const gold=new THREE.MeshStandardMaterial({color:0xefbc7b,metalness:.86,roughness:.21})
+  const champagne=neon(0xffdfab)
+  const floor=polishedFloor()
+  scene.add(floor)
+  pendant(scene,gold)
+  for(const side of [-1,1]){
+    for(const z of [-10,-3,4,11]){
+      const rod=box(.046,5,.046,champagne,side*12.9,6.4,z)
+      rod.rotation.z=side*.12
+      cylinder(.105,.16,.32,gold,side*13.2,3.86,z)
+    }
+    for(const x of [2.4,2.48,10.4,10.56])box(.023,.01,32,gold,x*side,.009,0)
+    for(const y of [1.05,6.8,6.94])box(.16,.06,32,gold,14.63*side,y,0)
   }
-  for(let i=-16;i<=16;i+=2) box(29,.014,.026,ivory,0,.013,i)
+  ring(5.72,.025,gold,0,.058,-4.7)
+  ring(5.79,.012,champagne,0,.058,-4.7)
   cylinder(5.5,5.5,.03,black,0,.018,-4.7)
   ring(5.5,.035,cyan,0,.06,-4.7)
   ring(5.9,.018,violet,0,.055,-4.7)
@@ -123,7 +135,7 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   if (!gaming) {
   // Suspended ceiling feature: orbital rings.
   const orbit=new THREE.Group(); orbit.position.set(0,7.9,-4.7); scene.add(orbit)
-  ring(5.1,.2,chrome,0,0,0,orbit)
+  ring(5.1,.2,gold,0,0,0,orbit)
   ring(4.85,.055,cyan,0,-.12,0,orbit); ring(5.35,.055,pink,0,-.12,0,orbit)
   ring(3.4,.12,chrome,0,-.3,0,orbit); ring(3.23,.045,violet,0,-.42,0,orbit)
   for(let a=0;a<Math.PI*2;a+=Math.PI/8) {
@@ -131,11 +143,11 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
     cylinder(.08,.08,1.8,chrome,x,.9,z,orbit)
   }
   // Reception: tiered, sculpted circular black-chrome desk.
-  cylinder(3.5,3.75,.28,chrome,0,.14,-5)
+  cylinder(3.5,3.75,.28,gold,0,.14,-5)
   cylinder(3.23,3.38,1.06,dark,0,.8,-5)
   ring(3.3,.047,pink,0,.38,-5)
   ring(3.25,.055,cyan,0,1.24,-5)
-  cylinder(3.48,3.31,.17,chrome,0,1.42,-5)
+  cylinder(3.48,3.31,.17,gold,0,1.42,-5)
   cylinder(3.01,3.01,.04,black,0,1.52,-5)
   // Reception emblem and concierge: original stylized android.
   const attendant=new THREE.Group(); attendant.position.set(0,1.52,-5); scene.add(attendant)
@@ -149,7 +161,7 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
     sign(['CHECK-IN'],.86,.3,x,1.91,-4.53,'#6feaff')
   }
   // Official House identity mounted as an illuminated chrome-backed wall sign.
-  box(10.75,6.35,.10,chrome,0,5.04,-16.05)
+  box(10.75,6.35,.10,gold,0,5.04,-16.05)
   box(10.62,6.22,.12,black,0,5.04,-15.94)
   const brandTexture=new THREE.TextureLoader().load(brand.lockup)
   brandTexture.colorSpace=THREE.SRGBColorSpace
@@ -205,7 +217,7 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   } else {
     // FATE//SYSTEM: a walkable showcase for the original game and future cabinets.
     const lightArc=new THREE.Group(); lightArc.position.set(0,7.9,-4.7); scene.add(lightArc)
-    ring(5.25,.23,chrome,0,0,0,lightArc);ring(5.05,.062,pink,0,-.15,0,lightArc)
+    ring(5.25,.23,gold,0,0,0,lightArc);ring(5.05,.062,pink,0,-.15,0,lightArc)
     ring(3.98,.16,chrome,0,-.35,0,lightArc);ring(3.83,.05,cyan,0,-.47,0,lightArc)
     for(let a=0;a<Math.PI*2;a+=Math.PI/10) cylinder(.075,.075,1.5,chrome,Math.cos(a)*5.25,.95,Math.sin(a)*5.25,lightArc)
     box(11,4.4,.2,chrome,0,5.65,-16.02);box(10.83,4.22,.25,black,0,5.65,-15.89)
@@ -216,29 +228,40 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
     ring(3.1,.058,cyan,0,.23,-6.3);ring(3.27,.025,violet,0,.09,-6.3)
     for(const x of [-4,4]) {box(.055,.035,25,cyan,x,.025,0);box(.035,.03,25,pink,x*1.065,.032,0)}
     // Attract mode. The cabinet dialog handles gameplay.
+    const cards=display(true),crystals=display(false)
     function cabinet(x:number,z:number,yaw:number,title:string,accent:THREE.Material,featured=false) {
       const g=new THREE.Group();g.position.set(x,featured ? .22 : 0,z);g.rotation.y=yaw;scene.add(g)
       const scale=featured?1.55:1;g.scale.setScalar(scale)
       box(1.7,.18,1.25,chrome,0,.09,0,g)
       box(1.43,2.65,1.02,dark,0,1.51,0,g)
-      box(1.55,.48,1.04,chrome,0,2.98,0,g);box(1.41,.39,.08,black,0,2.98,.56,g)
-      sign([title],1.39,.36,0,2.99,.62,featured?'#d7ecff':'#c8a9ff',g)
+      box(1.55,.48,1.04,gold,0,2.98,0,g);box(1.41,.39,.08,black,0,2.98,.56,g)
+      sign([title],1.39,.36,0,2.99,.62,featured?'#d7ecff':x<0?'#ff95b9':'#96fff4',g)
       box(1.45,.065,.1,accent,0,2.75,.6,g)
       box(1.36,1.18,.06,black,0,1.93,.55,g)
       for(const side of [-1,1])box(.045,1.18,.12,accent,side*.71,1.93,.6,g)
+      for(const side of [-1,1])box(.028,2.58,.04,gold,side*.746,1.53,.5,g)
+      if(!featured){
+        mesh(new THREE.PlaneGeometry(1.31,1.09),x<0?cards:crystals,0,1.93,.591,g)
+        const crest=mesh(new THREE.OctahedronGeometry(.25),accent,0,3.55,0,g)
+        if(x<0){
+          crest.visible=false
+          sign(['♠  ♥  ♣'],2.1,.78,0,3.57,.3,'#ffc292',g)
+        }else animations.push(now=>{crest.rotation.y=now*.001})
+      }else{
       // Create an idle reel texture with abstract symbols, not a playable paytable.
       const strip=document.createElement('canvas');strip.width=128;strip.height=512
       const ctx=strip.getContext('2d')!;ctx.fillStyle='#171b30';ctx.fillRect(0,0,128,512)
-      const symbols=['◇','✦','○','7','△','✧','✴','∞']
+      const symbols=['🛸','🌙','✨','🤖','👽','💋','🌙','✨']
       symbols.forEach((symbol,i)=>{ctx.fillStyle=i%2?'#ffc4ed':'#c3f8ff';ctx.font='bold 42px Arial';ctx.textBaseline='middle';ctx.textAlign='center';ctx.fillText(symbol,64,i*64+32);ctx.strokeStyle='#6a5679';ctx.strokeRect(0,i*64,128,64)})
       const texture=new THREE.CanvasTexture(strip);texture.colorSpace=THREE.SRGBColorSpace
       const reelmat=new THREE.MeshBasicMaterial({map:texture,toneMapped:false})
-      for(let j=-1;j<=1;j++){
-        const reel=mesh(new THREE.CylinderGeometry(.22,.22,.36,24,1,true),reelmat,j*.42,1.94,.6,g)
+      for(let j=-1.5;j<=1.5;j++){
+        const reel=mesh(new THREE.CylinderGeometry(.22,.22,.29,24,1,true),reelmat,j*.32,1.94,.6,g)
         reel.rotation.z=Math.PI/2;reel.rotation.x=j*.7
         animations.push(now=>{reel.rotation.x=j*.7+Math.floor(now/4000)*Math.PI/4+Math.min(1,Math.max(0,(now%4000-3100-j*120)/500))*Math.PI/4})
       }
       box(1.25,.05,.11,accent,0,1.66,.67,g);box(1.25,.05,.11,accent,0,2.21,.67,g)
+      }
       box(1.55,.2,1,chrome,0,1.12,.48,g)
       for(let j=-1;j<=1;j++)cylinder(.095,.095,.065,j===1?pink:accent,j*.34,1.25,.75,g)
       box(.12,.77,.08,accent,0,.49,.56,g)
@@ -333,6 +356,6 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
     setView(v){view=v},
     setMovement(k,pressed){if(pressed)keys.add(k);else keys.delete(k)},
     interact,
-    dispose(){cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('pointerlockchange',lockChange);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();scene.traverse(o=>{if(o instanceof THREE.Mesh||o instanceof THREE.Points){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if('map' in m&&m.map instanceof THREE.Texture)m.map.dispose();m.dispose()}}});env.dispose();renderer.dispose();renderer.domElement.remove()}
+    dispose(){cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('pointerlockchange',lockChange);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();floor.getRenderTarget().dispose();scene.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose();if(o instanceof THREE.Mesh||o instanceof THREE.Points){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if('map' in m&&m.map instanceof THREE.Texture)m.map.dispose();m.dispose()}}});env.dispose();renderer.dispose();renderer.domElement.remove()}
   }
 }
