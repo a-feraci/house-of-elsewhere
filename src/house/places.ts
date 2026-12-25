@@ -1,3 +1,4 @@
+import {settings,normalizeStyle} from "./style.ts"
 export type RoomId='reception'|'gaming'|'prizes'
 export const rooms={reception:'Reception',gaming:'Gaming floor',prizes:'Lost & Found'}
 export const pennies=['moon','berry','bell'] as const
@@ -46,7 +47,7 @@ export function nearest(room:RoomId,x:number,z:number){
   }
   return near
 }
-export const defaultLook={shape:'Curved',skin:'#d99572',hair:'#ff3c8d',style:'Twin buns',outfit:'Midnight',eyes:'#41b7bd',carry:'' as Prize|''}
+export const defaultLook={...settings,shape:'Curved',skin:'#d99572',hair:'#ff3c8d',style:'Twin buns',outfit:'Midnight',eyes:'#41b7bd',carry:'' as Prize|''}
 export type Look=typeof defaultLook
 export function fresh(){
   return {look:defaultLook,found:[] as Find[],owned:[] as Prize[],visited:['reception'] as RoomId[],seen:[] as Destination[]}
@@ -55,7 +56,7 @@ export type Progress=ReturnType<typeof fresh>
 export function readProgress(key:string):Progress{
   try{
     const data=JSON.parse(localStorage.getItem(key)??'null')
-    if(data?.look&&['found','owned','visited','seen'].every(k=>Array.isArray(data[k])))return {...data,look:{...defaultLook,...data.look}}
+    if(data?.look&&['found','owned','visited','seen'].every(k=>Array.isArray(data[k])))return {...data,look:{...defaultLook,...normalizeStyle(data.look)}}
   }catch{ /* private browsing */ }
   return fresh()
 }

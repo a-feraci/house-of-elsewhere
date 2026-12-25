@@ -167,7 +167,7 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   ring(3.25,.055,cyan,0,1.24,-5)
   cylinder(3.48,3.31,.17,gold,0,1.42,-5)
   cylinder(3.01,3.01,.04,black,0,1.52,-5)
-  const concierge=person({...defaultLook,style:'Crop',hair:'#eccda1',outfit:'Gala',skin:'#a56749'})
+  const concierge=person({...defaultLook,style:'Bob',hair:'#eccda1',highlight:'#fff3ac',outfit:'Gala',skin:'#a56749',eyes:'#789177',lipColor:'#740a39',lipstick:91,liner:72,shadow:58,adornment:'Hoops',jaw:61})
   const attendant=concierge.group
   attendant.position.set(0,.38,-2.64);attendant.scale.setScalar(1.27);scene.add(attendant)
   animations.push(t=>concierge.pose(t,false))

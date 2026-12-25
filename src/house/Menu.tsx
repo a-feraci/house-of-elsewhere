@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState } from 'react'
-import * as T from 'three'
+import { useState } from 'react'
+import Studio from './Studio'
 import { items, names, prizes, rooms, spots } from './places'
-import type { Look, Prize, Progress, RoomId } from './places'
-import {person,release} from './people'
+import type { Prize, Progress, RoomId } from './places'
+
 import './house.css'
 
 type Save={data:Progress;update:(patch:Partial<Progress>)=>void}
@@ -16,42 +16,6 @@ export function Rewards({data,update,claim=false}:Save&{claim?:boolean}){
       <button disabled={data.found.length<need} onClick={()=>update({owned:[...data.owned,id],look:{...data.look,carry:id}})}>{data.found.length>=need?'Claim & carry':need+' finds needed'}</button>}
     </article>
   })}</div>
-}
-function Mirror({look}:{look:Look}){
-  const host=useRef<HTMLDivElement>(null)
-  const refresh=useRef<((next:Look)=>void)|null>(null)
-  useEffect(()=>{
-    const el=host.current!
-    let renderer:T.WebGLRenderer
-    try{renderer=new T.WebGLRenderer({alpha:true,antialias:true})}catch{return}
-    const scene=new T.Scene(),camera=new T.PerspectiveCamera(31,2/3,.1,10)
-    camera.position.set(0,1.08,3.85);camera.lookAt(0,.95,0)
-    renderer.setSize(320,480,false);el.appendChild(renderer.domElement)
-    let model:ReturnType<typeof person>|undefined
-    const lamp=new T.DirectionalLight(0xffe7dc,2.15);lamp.position.set(1,3,4)
-    scene.add(lamp,new T.HemisphereLight(0xfff5ff,0xb4aaff,1.85))
-    let frame=0
-    const draw=(t:number)=>{
-      if(!model)return
-      model.group.rotation.y=.38*Math.sin(t*.001)
-      model.pose(t,false);renderer.render(scene,camera)
-      frame=requestAnimationFrame(draw)
-    }
-    refresh.current=next=>{
-      if(model)release(model.group)
-      model=person(next);scene.add(model.group)
-      renderer.render(scene,camera)
-      if(!frame&&!matchMedia('(prefers-reduced-motion: reduce)').matches)frame=requestAnimationFrame(draw)
-    }
-    return ()=>{
-      refresh.current=null
-      cancelAnimationFrame(frame)
-      if(model)release(model.group)
-      renderer.dispose();renderer.domElement.remove()
-    }
-  },[])
-  useEffect(()=>{refresh.current?.(look)},[look])
-  return <div className="mirror" ref={host} aria-label="Character preview"/>
 }
 export function Chart({room,data,position,guide=false}:{room:RoomId;data:Progress;position?:{x:number;z:number};guide?:boolean}){
   const known=spots[room].filter(t=>t.id in items?data.found.includes(t.id as keyof typeof items):guide||data.seen.includes(t.id))
@@ -84,8 +48,6 @@ export default function Menu({room,data,update,position,sound,view,toggleView}:S
 }){
   const [tab,page]=useState('Map')
   const [floor,show]=useState(room)
-  const look=data.look
-  const edit=(patch:Partial<Look>)=>update({look:{...look,...patch}})
   return <div className="folio">
     <nav>{pages.map(p=><button key={p} aria-pressed={p===tab} onClick={()=>page(p)}>{p}</button>)}</nav>
     {tab==='Map'?<>
@@ -98,13 +60,7 @@ export default function Menu({room,data,update,position,sound,view,toggleView}:S
       <Rewards data={data} update={update}/>
       {data.found.map(id=><details key={id}><summary>{items[id][0]}</summary><p>{items[id][1]}</p></details>)}
       <p>Look for gold sparks near the floor. Take your finds to Lost & Found via the right lift in reception.</p>
-    </>:tab==='Style'?<div className="wardrobe">
-      <Mirror look={look}/><div>
-      {([['shape','Silhouette',['Curved','Straight']],['style','Hair',['Twin buns','Crop','Cascade']],['outfit','Outfit',['Midnight','Gala','Circuit']]] as const).map(([key,label,values])=>
-        <label key={key}>{label}<select value={look[key]} onChange={e=>edit({[key]:e.target.value})}>{values.map(v=><option key={v}>{v}</option>)}</select></label>)}
-      {(['skin','hair','eyes'] as const).map(key=><label key={key}>{key} color<input type="color" value={look[key]} onChange={e=>edit({[key]:e.target.value})}/></label>)}
-      </div>
-    </div>:<>
+    </>:tab==='Style'?<Studio look={data.look} save={look=>update({look})}/>:<>
       <h2>House settings</h2>{sound} <button onClick={toggleView}>Camera · {view} person</button>
       <p>Move with WASD, arrows or the direction pad. Drag to look. Click the room to lock the mouse. Press E or tap the nearby prompt. Esc closes a panel or frees the mouse. M opens this menu.</p>
       <p>Wardrobe, finds and prizes save on this browser for the current profile. Wallet credits sync through your account.</p>
