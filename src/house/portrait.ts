@@ -41,6 +41,7 @@ function paint(l:Look,closed:boolean){
     path('M12 146 Q25 133 42 143 Q33 145 23 151Z','#602826')
     path('M39 150 Q59 140 43 121','#8c4c42',2)
     c.restore()
+    c.save() // Keep the brow mirrored without inheriting eye size and tilt.
     c.translate(143+(l.spacing-50)*.46,-8)
     c.rotate((50-l.tilt)*.004)
     const size=scale(l.eyeSize,.2)

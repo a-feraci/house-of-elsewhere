@@ -1,4 +1,4 @@
-.elsewhere .book:has(.studio){width:min(790px,100%);padding:16px 22px;background:radial-gradient(ellipse at 5% 5%,#40223b,#141224 63%)}
+.elsewhere .modal.book:has(.studio){width:min(790px,100%);padding:16px 22px;background:radial-gradient(ellipse at 5% 5%,#40223b,#141224 63%)}
 .book:has(.studio) .folio nav{margin:8px 0 13px}
 .studio-tabs,.studio-bottom,.studio label,.presets{display:flex;align-items:center;gap:6px}
 .studio-tabs button,.presets button{flex:1;padding:8px 3px;font-size:12px}
@@ -22,7 +22,7 @@
 .studio-bottom button:last-child{background:#ffdcac;color:#271426;font-weight:bold}
 .presets{display:grid;grid-template-columns:1fr 1fr;padding-top:10px}
 @media(max-width:580px){
- .elsewhere .book:has(.studio){padding:12px}
+ .elsewhere .modal.book:has(.studio){padding:12px}
  .studio-layout{gap:8px;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr)}
  .studio .studio-tabs button,.studio .presets button{font-size:10px;padding:8px 2px}
  .studio-tabs{gap:3px}.studio-controls{padding:0 5px 8px;max-height:337px}
