@@ -47,3 +47,17 @@
 .astral-stage{position:relative;padding-top:12px}
 .astral-pointer{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:2;font-size:27px;color:#fff;text-shadow:0 0 10px #d8afff;line-height:1}
 @media(max-width:600px){.elsewhere .dialogue-overlay .modal{max-height:53vh}}
+.elsewhere .dialogue-overlay .modal{width:min(590px,calc(100% - 12px));max-height:37svh;padding:10px 16px;overflow:auto}
+.elsewhere .dialogue-overlay .modal-top{margin:0 0 3px;padding:0;min-height:20px}
+.elsewhere .dialogue-overlay .live-dialog h2{font-size:18px;margin:2px 0 4px}
+.elsewhere .dialogue-overlay .type-line{font-size:13px;line-height:1.45;min-height:0;margin:4px 0 7px}
+.elsewhere .dialogue-overlay .quest-offer{padding:7px 10px;margin:6px 0}
+.elsewhere .dialogue-overlay .quest-offer p{font-size:12px}
+.elsewhere .dialogue-overlay .dialog-actions{justify-content:flex-end;gap:7px}
+.elsewhere .dialogue-overlay .dialog-actions button{width:auto;min-width:0;min-height:30px;padding:5px 11px;font-size:12px;margin:0}
+@media(max-width:600px){.elsewhere .dialogue-overlay .modal{max-height:43svh;padding:8px 11px}}
+.fitting-room{padding:12px;border:1px solid #af9de566;border-radius:13px;background:linear-gradient(135deg,#33274988,#111323);margin:12px 0}
+.fitting-room .studio-mirror canvas{height:clamp(220px,36vh,350px)}
+.fitting-room .studio-mirror{max-width:320px;margin:10px auto}
+.fitting-room .fitting-controls{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:center}
+.fitting-room input[type=range]{flex:1;min-width:90px}

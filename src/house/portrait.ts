@@ -105,18 +105,18 @@ export function portrait(l:Look){
   for(let j=0;j<=h;j++){
     const v=j/h,y=(v-.5)*.36
     const curve=Math.sqrt(Math.max(0,1-(y/.18)**2))
-    const jaw=1-(.145-(l.jaw-50)*.0025)*bell((y+.124)/.056)
+    const jaw=1-((l.headShape==='Heart'?.28:l.headShape==='Angular'?.035:l.headShape==='Round'?.075:.145)-(l.jaw-50)*.0025)*bell((y+.124)/.056)
     for(let i=0;i<=w;i++){
       const u=i/w,a=(u-.5)*Math.PI*2
-      const x=.136*Math.sin(a)*curve*jaw*width
+      const x=(l.headShape==='Round'?.147:.136)*Math.sin(a)*curve*jaw*width
       let z=.141*Math.cos(a)*curve
       if(Math.cos(a)>0){
         const eyeX=.058+(l.spacing-50)*.00017
         const dx=Math.abs(x)
         const profile=scale(l.noseProfile,.3)
-        const relief=profile*(l.noseStyle==='Button'?.033:l.noseStyle==='Straight'?.022:.026)*bell((y+.045)/(l.noseStyle==='Button'?.015:.018))*bell(x/(.018*nose))
-          +profile*(l.noseStyle==='Button'?.01:l.noseStyle==='Straight'?.035:.022)*bell((y+.012)/.057)*bell(x/(.013*nose))
-          +profile*.009*bell((y+.051)/.012)*bell((dx-.016*nose)/.01)
+        const relief=profile*(l.noseStyle==='Button'?.016:l.noseStyle==='Straight'?.022:.02)*bell((y+.045)/(l.noseStyle==='Button'?.015:.018))*bell(x/(.018*nose))
+          +profile*(l.noseStyle==='Button'?.006:l.noseStyle==='Straight'?.026:.015)*bell((y+.012)/.057)*bell(x/(.013*nose))
+          +profile*.005*bell((y+.051)/.012)*bell((dx-.016*nose)/.01)
           +.012*bell((y+.032)/.036)*bell((dx-.074)/.04)
           -.008*bell((y-.004)/.019)*bell((dx-eyeX)/.032)
           +.012*bell((y+.088)/.027)*bell(x/.045)

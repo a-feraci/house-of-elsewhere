@@ -1,5 +1,5 @@
-import { useState } from 'react'
-import Studio from './Studio'
+import { useState,useRef,useEffect } from 'react'
+import Studio,{Mirror} from './Studio'
 import Journal from './Journal'
 import type {Quest} from './quests'
 import { items, names, prizes, rooms, spots, addSlot, assignSlot, inventoryName } from './places'
@@ -19,17 +19,28 @@ export function Rewards({data,update,claim=false}:Save&{claim?:boolean}){
     </article>
   })}</div>
 }
-const cosmetics: {id:string;name:string;description:string;need:number;look:Partial<Look>}[]=[
- {id:'chrome',name:'Chromatic Visor',description:'An iridescent translucent face shield.',need:1,look:{accessory:'Chrome visor'}},
+const cosmetics: {id:string;name:string;description:string;need:number;price?:number;find?:keyof typeof items;look:Partial<Look>}[]=[
+ {id:'chrome',name:'Chromatic Visor',description:'An iridescent translucent face shield.',need:1,look:{facewear:'Chrome visor'}},
  {id:'platforms',name:'Chrome Platforms',description:'Chunky boots with luminous soles.',need:2,look:{shoes:'Chrome platforms'}},
- {id:'kitten',name:'Kitty Firmware',description:'A pair of luminous cat ears, approved by Möbius.',need:3,look:{accessory:'Kitty ears',trim:'#ff9cd7'}},
- {id:'halo',name:'Midnight Halo',description:'A little piece of the sky, calibrated to your outfit.',need:4,look:{accessory:'Halo',trim:'#a7b6ff'}},
- {id:'prism',name:'Prism Runner',description:'A neon-purple techwear suit.',need:5,look:{outfit:'Prism',fabricColor:'',trim:'#80f8ff'}}
+ {id:'kitten',name:'Kitty Firmware',description:'A pair of luminous cat ears, approved by Möbius.',need:3,look:{headwear:'Kitty ears',accessoryColor:'#ff9cd7'}},
+ {id:'halo',name:'Midnight Halo',description:'A little piece of the sky, calibrated to your outfit.',need:4,look:{headwear:'Halo',accessoryColor:'#a7b6ff'}},
+ {id:'prism',name:'Prism Runner',description:'A neon-purple techwear suit.',need:5,look:{outfit:'Prism',fabricColor:'',trim:'#80f8ff'}},
+ {id:'butterfly',name:'Butterfly Visor',description:'A luminous lavender face shield.',need:0,price:75,look:{facewear:'Butterfly visor',accessoryColor:'#ba83ff'}},
+ {id:'star-crown',name:'Crown of the Returning Star',description:'Bring proof of Room Zero.',need:0,find:'key',look:{headwear:'Star crown',accessoryColor:'#b7e9ff'}}
 ]
-export function WardrobeShop({data,update}:Save){
- return <><h3>Cosmetic collection</h3><div className="souvenirs">{cosmetics.map(c=>{
-  const owned=data.wardrobe.includes(c.id),available=data.found.length>=c.need
-  return <article key={c.id}><strong>{c.name}</strong><p>{c.description}</p><button disabled={!available&&!owned} onClick={()=>update({wardrobe:owned?data.wardrobe:[...data.wardrobe,c.id],look:{...data.look,...c.look}})}>{owned?'Equip':available?'Claim & equip':c.need+' finds needed'}</button></article>
+export function WardrobeShop({data,update,credits=0,purchase}:Save&{credits?:number;purchase?:(id:string,price:number,look:Partial<Look>)=>void}){
+ const [selected,select]=useState<string|null>(null),[angle,rotate]=useState(0)
+ const item=cosmetics.find(c=>c.id===selected)
+ const fitting=useRef<HTMLDivElement>(null)
+ useEffect(()=>{if(selected)fitting.current?.scrollIntoView({block:'nearest'})},[selected])
+ return <><h3>Cosmetic collection</h3>{purchase&&<p>Practice credits: {credits.toLocaleString()} CR · Finds are not consumed.</p>}
+ {item&&<div className="fitting-room" ref={fitting}><h3>Fitting room · {item.name}</h3>
+ <Mirror look={{...data.look,...item.look}} zoom="Full" angle={angle}/>
+ <div className="fitting-controls"><label>Turn</label><input aria-label="Turn fitting room preview" type="range" min="-180" max="180" value={angle} onChange={e=>rotate(+e.target.value)}/><button onClick={()=>select(null)}>Close preview</button></div>
+ <small>Preview only. Your equipped outfit is unchanged.</small></div>}
+ <div className="souvenirs">{cosmetics.map(c=>{
+  const owned=data.wardrobe.includes(c.id),available=data.found.length>=c.need&&(!c.find||data.found.includes(c.find))&&(!c.price||Boolean(purchase&&credits>=c.price))
+  return <article key={c.id}><strong>{c.name}</strong><p>{c.description}</p><button onClick={()=>{select(c.id);rotate(0)}}>Try on</button><button disabled={!available&&!owned} onClick={()=>{if(c.price&&!owned){purchase?.(c.id,c.price,c.look);return}update({wardrobe:owned?data.wardrobe:[...data.wardrobe,c.id],look:{...data.look,...c.look}})}}>{owned?'Equip':c.price?c.price+' practice CR':available?'Claim & equip':c.find?'Requires '+items[c.find][0]:c.need+' finds needed'}</button></article>
  })}</div></>
 }
 export function Chart({room,data,position,guide=false}:{room:RoomId;data:Progress;position?:{x:number;z:number};guide?:boolean}){
@@ -58,8 +69,8 @@ export function Chart({room,data,position,guide=false}:{room:RoomId;data:Progres
   </div>
 }
 const pages=['Map','Quests','Inventory','Style','Settings']
-export default function Menu({room,data,update,position,sound,view,toggleView,onTour,claimQuest}:Save&{
- room:RoomId;position:{x:number;z:number};sound:React.ReactNode;view:string;toggleView:()=>void;onTour:(mode:'desktop'|'mobile')=>void;claimQuest:(q:Quest)=>void
+export default function Menu({room,data,update,position,sound,view,toggleView,onTour,claimQuest,syncStatus}:Save&{
+ room:RoomId;position:{x:number;z:number};sound:React.ReactNode;view:string;toggleView:()=>void;onTour:(mode:'desktop'|'mobile')=>void;claimQuest:(q:Quest)=>void;syncStatus:string
 }){
   const [tab,page]=useState('Map')
   const [floor,show]=useState(room)
@@ -69,7 +80,7 @@ export default function Menu({room,data,update,position,sound,view,toggleView,on
       <h2>{rooms[floor]}</h2>
       <div className="floors">{(Object.keys(rooms) as RoomId[]).map(id=><button disabled={!data.visited.includes(id)} key={id} aria-pressed={floor===id} onClick={()=>show(id)}>{data.visited.includes(id)?rooms[id]:'? ? ?'}</button>)}</div>
       <Chart room={floor} data={data} position={floor===room?position:undefined}/>
-      <p>Move with WASD or the arrows. Press E or tap the prompt to interact. {floor==='reception'?'Find the penny machines on the left. The far doors lead to games on the left and prizes on the right.':floor==='gaming'?'Six unique arcade cabinets flank the central FateL00p machine. Return behind you.':'Go straight to the counter. The return lift is behind you.'}</p>
+      <p>Move with WASD or the arrows. Press E or tap the prompt to interact. {floor==='reception'?'Find the penny machines on the left. Use the elevator ahead on the left to choose any floor.':floor==='gaming'?'Six unique arcade cabinets flank the central FateL00p machine. Return behind you.':'Go straight to the counter. The return lift is behind you.'}</p>
     </>:tab==='Quests'?<Journal data={data} claim={claimQuest}/>:tab==='Inventory'?<>
       <h2>Things that followed you</h2><strong>{data.found.length} / 6 clues · {data.owned.length} / 4 prizes</strong>
       <div className="slot-editor">{data.slots.map((id,i)=><label key={i}>Slot {i+1}<select aria-label={'Assign slot '+(i+1)} value={id??''} onChange={e=>update({slots:assignSlot(data.slots,i,(e.target.value||null) as Slot)})}>
@@ -77,11 +88,11 @@ export default function Menu({room,data,update,position,sound,view,toggleView,on
       </select></label>)}</div>
       <Rewards data={data} update={update}/><WardrobeShop data={data} update={update}/>
       {data.found.map(id=><details key={id}><summary>{items[id][0]}</summary><p>{items[id][1]}</p></details>)}
-      <p>Look for gold sparks near the floor. Take your finds to Lost & Found via the right lift in reception.</p>
-    </>:tab==='Style'?<Studio look={data.look} save={look=>update({look})}/>:<>
+      <p>Look for gold sparks near the floor. Take your finds to Lost & Found via the House elevator.</p>
+    </>:tab==='Style'?<><Studio look={data.look} owned={data.wardrobe} save={look=>update({look})}/><p role="status">{syncStatus}</p></>:<>
       <h2>House settings</h2><div className="tour-options"><button onClick={()=>onTour('desktop')}>Desktop tutorial</button><button onClick={()=>onTour('mobile')}>Mobile tutorial</button></div>{sound} <button onClick={toggleView}>Camera · {view} person</button>
       <p>Move with WASD, arrows or the direction pad. Drag to look. Click the room to lock the mouse. Press E or tap the nearby prompt. Esc closes a panel or frees the mouse. M opens this menu.</p>
-      <p>Wardrobe, finds and prizes save on this browser for the current profile. Wallet credits sync through your account.</p>
+      <p>Appearance syncs to your account when the cloud wardrobe is available. Finds, purchases and quests remain local. Wallet credits sync separately.</p>
     </>}
   </div>
 }

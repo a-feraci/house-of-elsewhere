@@ -71,7 +71,7 @@ export function person(look:Look){
   group.scale.y=scale(look.height,.24);group.scale.x=scale(look.width,.22)
   const headScale=.87*scale(look.headSize,.13)
   head.scale.set(headScale/group.scale.x,headScale/group.scale.y,headScale)
-  const curved=look.shape==='Curved',gala=look.outfit==='Gala',circuit=['Circuit','Cyberline','Prism','Techwear'].includes(look.outfit),coat=look.outfit==='Equinox'
+  const curved=look.shape==='Curved',gala=look.outfit==='Gala',circuit=['Circuit','Cyberline','Prism','Techwear'].includes(look.outfit),coat=look.outfit==='Equinox',fairy=look.outfit==='Fairy corset',pleated=look.outfit==='Cyber pleats',skirt=fairy||pleated
   const skin=fabric(look.skin),ink=fabric('#16132a'),gold=fabric(look.trim,true)
   const cloth=fabric(look.fabricColor||colors[look.outfit]||colors.Midnight)
   cloth.roughness=look.finish==='Velvet' ? .91:look.finish==='Gloss' ? .19:.43
@@ -82,16 +82,16 @@ export function person(look:Look){
   const hips=(curved ? .199:.167)*scale(look.hips,.14)
   const waist=(curved ? .137:.157)*scale(look.waist,.14)
   const chest=(curved ? .146:.114)*scale(look.chest,.2)
-  const hem=gala ? .387:coat ? .292:hips
+  const hem=gala ? .387:coat ? .292:skirt?.31:hips
   const depth=hips*.72
   cut(body,cloth,[[.765,hips*.92,depth*.96],[.83,hips,depth],[.892,hips,depth],
     [.97,waist*1.065,waist*.75],[1.02,waist,waist*.72],[1.09,waist*1.045,waist*.76],
     [1.157,shoulder*.91,chest*.94,.011],[1.212,shoulder*.99,chest,.014],
     [1.267,shoulder,.129],[1.31,shoulder*1.09,.104],[1.344,.134,.086],[1.36,.06,.064]])
-  if(gala||coat){
-    const bottom=gala ? .36:.61
-    cut(body,cloth,[[bottom,hem,.258],[.7,hips*1.18,.188],[.859,hips*1.035,depth*1.04],[.96,waist*1.12,waist*.82]],.047)
-    cut(body,gold,[[bottom,hem+.002,.259],[bottom+.014,hem-.002,.258]],.047)
+  if(gala||coat||skirt){
+    const bottom=skirt?.57:gala ? .36:.61
+    cut(body,cloth,[[bottom,hem,.258],[.7,hips*1.18,.188],[.859,hips*1.035,depth*1.04],[.96,waist*1.12,waist*.82]],skirt?.13:.047)
+    cut(body,gold,[[bottom,hem+.002,.259],[bottom+.014,hem-.002,.258]],skirt?.13:.047)
   }
   cut(body,lining,[[.978,waist*1.09,waist*.78],[1.028,waist*1.026,waist*.75],[1.065,waist*1.06,waist*.775]])
   for(const y of [.979,1.061]){
@@ -105,14 +105,28 @@ export function person(look:Look){
   cut(body,gold,[[1.382,.074,.075],[1.39,.069,.069]])
   const face=portrait(look)
   head.add(face.mesh);hairstyle(head,look)
-  if(look.accessory==='Visor'||look.accessory==='Chrome visor'){
-    const visor=fabric(look.accessory==='Chrome visor'?'#c6eaff':'#6afaff',true);visor.metalness=.7;visor.transparent=true;visor.opacity=.64
-    oval(head,visor,0,.005,.138,.135,.031,.027)
+  const acc=fabric(look.accessoryColor,true),bow=fabric(look.bowColor),shoe=fabric(look.shoeColor,true),sole=fabric(look.soleColor)
+  const wear=(k:string)=>[look.headwear,look.facewear,look.hairAccessory].includes(k)
+  if(fairy||pleated){
+    for(let k=-2;k<=2;k++){const x=k*.027
+      piping(body,gold,.004,[x,1.065,waist*.77],[x*1.1,1.16,chest*.98],[x*.75,1.23,chest+.01])
+    }
+    for(let k=0;k<4;k++){const y=1.10+k*.035;piping(body,gold,.003,[-.035,y,chest*.91],[.035,y+.024,chest*.96]);piping(body,gold,.003,[.035,y,chest*.91],[-.035,y+.024,chest*.96])}
   }
-  if(look.accessory==='Halo'){const halo=new T.Mesh(new T.TorusGeometry(.18,.008,8,48),gold);halo.rotation.x=Math.PI/2;halo.position.y=.26;head.add(halo)}
+  if(wear('Visor')||wear('Chrome visor')||wear('Butterfly visor')){
+    const visor=fabric(look.accessoryColor,true);visor.metalness=.7;visor.transparent=true;visor.opacity=.64
+    if(wear('Butterfly visor')){for(const sign of [-1,1])oval(head,visor,sign*.063,.01,.145,.073,.038,.025,sign*.25);oval(head,acc,0,.013,.163,.018,.012,.014)}
+    else oval(head,visor,0,.005,.138,.135,.031,.027)
+  }
+  if(wear('Halo')||wear('Star crown')){const halo=new T.Mesh(new T.TorusGeometry(.18,.008,8,48),acc);halo.rotation.x=Math.PI/2;halo.position.y=.27;head.add(halo);if(wear('Star crown'))for(let i=0;i<7;i++){const a=i*Math.PI*2/7;const star=new T.Mesh(new T.OctahedronGeometry(.024),acc);star.position.set(Math.cos(a)*.18,.29,Math.sin(a)*.18);head.add(star)}}
   for(const s of [-1,1]){
-    if(look.accessory==='Kitty ears'){const ear=new T.Mesh(new T.ConeGeometry(.055,.12,4),gold);ear.position.set(s*.106,.21,0);ear.rotation.z=-s*.35;head.add(ear)}
-    if(look.accessory==='Headset'){oval(head,ink,s*.148,-.018,0,.04,.048,.048);oval(head,gold,s*.18,-.018,0,.012,.034,.038)}
+    if(wear('Kitty ears')){const ear=new T.Mesh(new T.ConeGeometry(.055,.12,4),acc);ear.position.set(s*.106,.21,0);ear.rotation.z=-s*.35;head.add(ear)}
+    if(look.hairAccessory==='Twin bows'){
+      const x=s*.17,y=.145,z=-.024
+      oval(head,bow,x-.036,y,z,.04,.025,.015,.5);oval(head,bow,x+.036,y,z,.04,.025,.015,-.5);oval(head,acc,x,y,z+.014,.017,.02,.014)
+      oval(head,bow,x-.02,y-.041,z,.015,.039,.008,-.35);oval(head,bow,x+.02,y-.041,z,.015,.039,.008,.35)
+    }
+    if(wear('Headset')){oval(head,ink,s*.148,-.018,0,.04,.048,.048);oval(head,acc,s*.18,-.018,0,.012,.034,.038)}
   }
   const arms:T.Group[]=[],legs:T.Group[]=[]
   for(const side of [-1,1]){
@@ -142,25 +156,29 @@ export function person(look:Look){
     const sleeve=circuit||coat
     if(circuit){oval(arm,lining,0,-.012,0,.086,.054,.085);oval(arm,gold,s*.052,-.015,.046,.025,.024,.04)
       piping(arm,gold,.005,[s*.031,-.12,.063],[s*.047,-.22,.054],[s*.025,-.33,.066])}
-    cut(arm,cloth,[[-.285,.046,.052],[-.185,.06,.067],[-.065,.071,.078],[.004,.065,.07],[.036,.045,.042],[.048,.002,.002]])
+    cut(arm,pleated?skin:cloth,[[-.285,.046,.052],[-.185,.06,.067],[-.065,.071,.078],[.004,.065,.07],[.036,.045,.042],[.048,.002,.002]])
     cut(arm,gold,[[-.256,.054,.059],[-.243,.055,.06]])
-    cut(arm,sleeve?cloth:skin,[[-.514,.03,.033,.055],[-.4,.043,.046,.03],[-.335,.05,.052,.014],[-.269,.045,.049]])
+    cut(arm,fairy?cloth:sleeve?cloth:skin,[[-.514,.03,.033,.055],[-.4,.043,.046,.03],[-.335,.05,.052,.014],[-.269,.045,.049]])
+    if(fairy)cut(arm,cloth,[[-.53,.118,.123,.055],[-.43,.09,.087,.029],[-.31,.05,.054,.014]],.1)
+    if(pleated)piping(arm,gold,.005,[s*.052,-.03,.057],[s*.06,-.09,.063],[s*.04,-.15,.069])
     cut(arm,gold,[[-.502,.037,.04,.053],[-.482,.038,.041,.049]])
     oval(arm,skin,0,-.545,.059,.031,.057,.039)
     oval(arm,skin,-s*.027,-.554,.088,.015,.036,.015,-s*.36)
     for(let j=0;j<4;j++)oval(arm,skin,0,-.601+.006*Math.abs(1-j),.031+.017*j,.016,.038-.004*Math.abs(1-j),.009)
     leg.position.set((.084+(hips-.16)*.32)*s,.828,0)
     const w=hips*.49
-    cut(leg,gala?skin:ink,[[-.61,.05,.054],[-.48,.068,.067],[-.411,.06,.062,.012],
+    cut(leg,gala||skirt?skin:ink,[[-.61,.05,.054],[-.48,.068,.067],[-.411,.06,.062,.012],
       [-.34,.066,.072,.018],[-.18,w*.89,.092],[0,w,.114],[.038,w*.87,.092]])
-    cut(leg,lining,[[-.779,.061,.072],[-.667,.049,.055],[-.56,.07,.074],[-.46,.072,.075]])
+    if(pleated){cut(leg,ink,[[-.61,.052,.056],[-.42,.065,.069],[-.30,.072,.078],[-.17,w*.90,.093]]);cut(leg,gold,[[-.18,w*.91,.095],[-.16,w*.91,.095]])}
+    cut(leg,shoe,[[-.779,.061,.072],[-.667,.049,.055],[-.56,.07,.074],[-.46,.072,.075]])
     cut(leg,gold,[[-.479,.073,.077],[-.465,.074,.078]])
-    oval(leg,lining,0,-.763,.045,.069,.061,.137)
-    oval(leg,ink,0,-.804,.046,.071,.021,.14)
+    oval(leg,shoe,0,-.763,.045,.069,.061,.137)
+    oval(leg,sole,0,-.804,.046,.071,.021,.14)
     if(look.shoes.includes('platform')||look.shoes==='Platform boots'){
-      oval(leg,look.shoes==='Chrome platforms'?gold:lining,0,-.797,.045,.078,.03,.145)
-      oval(leg,gold,0,-.788,.055,.08,.008,.145)
-    }else if(look.shoes==='Sneakers'){oval(leg,cloth,0,-.75,.065,.077,.057,.14);oval(leg,gold,0,-.789,.07,.078,.009,.143)}
+      const platform=new T.Mesh(new T.BoxGeometry(.145,.096,.265),sole);platform.position.set(0,-.776,.052);leg.add(platform)
+      oval(leg,shoe,0,-.72,.055,.076,.064,.137)
+      for(let j=0;j<3;j++){const tread=new T.Mesh(new T.BoxGeometry(.15,.009,.23),ink);tread.position.set(0,-.815+j*.018,.052);leg.add(tread)}
+    }else if(look.shoes==='Sneakers'){oval(leg,shoe,0,-.75,.065,.077,.057,.14);oval(leg,sole,0,-.789,.07,.078,.009,.143)}
     else if(circuit){piping(leg,gold,.005,[s*.062,-.57,.047],[s*.055,-.675,.054],[s*.066,-.763,.13])}
     oval(leg,gold,s*.061,-.688,.018,.009,.015,.02)
     if(s===1&&(look.carry||look.carryClue)){

@@ -4,13 +4,15 @@ import { soundOn } from './games/Sound'
 import WalletCabinet from './games/WalletCabinet'
 import { brand } from './components/brand'
 import MembershipTerminal from './auth/MembershipTerminal'
+import {useAppearance} from './auth/useAppearance'
+import type {Look} from './house/places'
 import { useMembership } from './auth/useMembership'
 import { useWallet } from './features/wallet/useWallet'
 import WalletPanel from './features/wallet/WalletPanel'
 import { createReception } from './world/reception/ReceptionWorld'
 import type { Destination, RoomId, View, WorldController, WorldState } from './world/reception/ReceptionWorld'
 
-import { items, names, rooms, readProgress, addSlot, prizes, type Progress, type Find, type Prize } from './house/places'
+import { items, names, rooms, otherFloors, readProgress, addSlot, prizes, type Progress, type Find, type Prize } from './house/places'
 import Hotbar from './house/Hotbar'
 import Studio from './house/Studio'
 import DialogueBox from './house/DialogueBox'
@@ -37,7 +39,16 @@ function House({membership}:{membership:Membership}){
   const storage='house.explorer.v1.'+(membership.session?.user.id??'guest')
   const [data,save]=useState(()=>readProgress(storage))
   const [storageError,warn]=useState(false)
-  const update=(patch:Partial<Progress>)=>save(prev=>({...prev,...patch}))
+  const restoreAppearance=useCallback((look:Omit<Look,'carry'|'carryClue'>)=>save(prev=>({...prev,look:{...prev.look,...look}})),[])
+  const appearance=useAppearance(membership.session?.user.id,restoreAppearance)
+  const update=(patch:Partial<Progress>)=>{save(prev=>({...prev,...patch}));if(patch.look)appearance.sync(patch.look)}
+  const shopLock=useRef(new Set<string>())
+  const purchase=(id:string,price:number,look:Partial<Look>)=>{
+    if(data.wardrobe.includes(id)||shopLock.current.has(id)||practice.credits<price)return
+    shopLock.current.add(id)
+    const next={...practice,credits:practice.credits-price}
+    setPractice(next);persist(next);update({wardrobe:[...data.wardrobe,id],look:{...data.look,...look}});fx('win')
+  }
   useEffect(()=>{
     try{localStorage.setItem(storage,JSON.stringify(data))}catch{queueMicrotask(()=>warn(true))}
   },[storage,data])
@@ -97,7 +108,7 @@ function House({membership}:{membership:Membership}){
           fx('win')
         }else fx('tap')
         if(id in dialogue)save(prev=>prev.talked.includes(id)?prev:{...prev,talked:[...prev.talked,id]})
-        if(id!=='gaming')visitStop(id,room)
+        if(id!=='elevator')visitStop(id,room)
         setDialog(id)
       },room)
       controller.current=world
@@ -109,6 +120,7 @@ function House({membership}:{membership:Membership}){
     }
   },[room,visitStop])
   useEffect(()=>{controller.current?.setGuide(stop??null)},[stop,room])
+  useEffect(()=>{controller.current?.setFound(data.found);if(stop?.id==='key'&&data.found.includes('key'))visitStop('key','reception')},[data.found,room,stop,visitStop])
   useEffect(()=>{
     controller.current?.dress(data.look)
   },[data.look,room])
@@ -128,7 +140,7 @@ function House({membership}:{membership:Membership}){
     return ()=>window.removeEventListener('keydown',close)
   },[dialog,membership.recovery])
   const openMembership=()=>{if(document.pointerLockElement)document.exitPointerLock();setDialog('terminal');setHelp(false)}
-  const travel=(next:RoomId)=>{if(next==='gaming')visitStop('gaming',room);if(document.activeElement instanceof HTMLButtonElement)document.activeElement.blur();if(document.pointerLockElement)document.exitPointerLock();setState({nearby:null,locked:false});setFailure(false);setDialog(null);setHelp(false);setRoom(next);if(!data.visited.includes(next))update({visited:[...data.visited,next]})}
+  const travel=(next:RoomId)=>{if(next==='gaming')visitStop('elevator',room);if(document.activeElement instanceof HTMLButtonElement)document.activeElement.blur();if(document.pointerLockElement)document.exitPointerLock();setState({nearby:null,locked:false});setFailure(false);setDialog(null);setHelp(false);setRoom(next);if(!data.visited.includes(next))update({visited:[...data.visited,next]})}
   const startTour=(mode:ControlMode)=>{setPendingTour(mode);setHelp(false);setDialog('style')}
   const beginTour=(mode:ControlMode)=>{
     setPendingTour(null)
@@ -163,7 +175,7 @@ function House({membership}:{membership:Membership}){
   const openWallet=()=>{if(document.pointerLockElement)document.exitPointerLock();setDialog('wallet');setHelp(false)}
   const game=dialog==='legacy'||dialog==='neon'||dialog==='quantum'||dialog==='moon'||dialog==='berry'||dialog==='bell'?dialog:null
   const relic=dialog&&dialog in items?items[dialog as Find]:null
-  const next=dialog==='elevator'?'prizes':dialog==='gaming'||dialog==='reception'?dialog:null
+  const next=dialog==='gaming'||dialog==='reception'?dialog:null
   const title=dialog==='style'?'Character creation':dialog&&dialog!=='wallet'?names[dialog]:'House menu'
   const toggleView=()=>setView(v=>v==='first'?'third':'first')
   const walletOpen=dialog==='wallet'&&!membership.recovery
@@ -186,7 +198,7 @@ function House({membership}:{membership:Membership}){
       </header>
       <div className="location"><span className="location-marker"/> {rooms[room].toUpperCase()} <span className="location-sub">FATE//SYSTEM</span></div>
       <button className="hud-button room-nav menu-open" onClick={toggleHelp}>M · Menu</button>
-      <div className="room-nav trail">{room==='reception'?'Penny slots ← · Lifts ahead':room==='gaming'?'Arcade ← · FateL00p ↑ · Arcade →':'Prize counter ↑'}</div>
+      <div className="room-nav trail">{room==='reception'?'Penny slots ← · Elevator ahead':room==='gaming'?'Arcade ← · FateL00p ↑ · Arcade →':'Prize counter ↑'}</div>
       {state.locked&&!dialog&&!help&&!membership.recovery&&<div className="crosshair" aria-hidden="true"/>}
       {failure&&<section className="fallback"><h2>3D room unavailable</h2><p>Enable WebGL to explore the House. Your account and wallet are still available.</p><button className="primary" onClick={()=>location.reload()}>Retry</button></section>}
       {!failure&&stop&&<aside className="tour-card" aria-live="polite">
@@ -212,17 +224,17 @@ function House({membership}:{membership:Membership}){
       {(dialog||help||membership.recovery)&&<div className={'overlay'+(speaker?' dialogue-overlay':'')} onClick={()=>{setDialog(null);setHelp(false)}}>
         <section className={terminalOpen?'modal membership-modal':walletOpen?'modal wallet-modal':game||arcade?'modal game-modal':help||dialog==='style'||dialog==='counter'?'modal book':'modal'} role="dialog" aria-modal="true" aria-label={terminalOpen?'Membership terminal':walletOpen?'Credit wallet':title} onClick={e=>e.stopPropagation()}>
           <div className="modal-top"><span>{terminalOpen?'MEMBERSHIP TERMINAL':walletOpen?'PLAYER WALLET':game||arcade?'FATE//SYSTEM':title}</span>{(game||arcade)&&soundButton}{!membership.recovery&&<button autoFocus className="close" onClick={()=>{setDialog(null);setHelp(false)}} aria-label="Close">×</button>}</div>
-          {terminalOpen?<MembershipTerminal membership={membership} onClose={()=>{setDialog(null);setHelp(false)}}/>:walletOpen?<WalletPanel wallet={wallet} member={Boolean(membership.profile)} onMembership={openMembership}/>:arcade?<ArcadeCabinet key={arcade} id={arcade} onClear={()=>save(prev=>prev.arcadeClears.includes(arcade)?prev:{...prev,arcadeClears:[...prev.arcadeClears,arcade]})}/>:dialog==='style'?<><h2>Before we begin...</h2><p>Vesper: “The House remembers your face. But it can wait while you make it yours.” Save your look before starting.</p><Studio look={data.look} save={look=>update({look})}/><button className="primary" onClick={()=>beginTour(pendingTour??'desktop')}>Begin orientation</button></>:game?<WalletCabinet key={membership.profile?.id??'guest'} member={!!membership.profile} wallet={wallet} signIn={openMembership} practice={practice} savePractice={next=>{setPractice(next);persist(next)}} game={game}/>:help?<>
+          {terminalOpen?<MembershipTerminal membership={membership} onClose={()=>{setDialog(null);setHelp(false)}}/>:walletOpen?<WalletPanel wallet={wallet} member={Boolean(membership.profile)} onMembership={openMembership}/>:arcade?<ArcadeCabinet key={arcade} id={arcade} onClear={()=>save(prev=>prev.arcadeClears.includes(arcade)?prev:{...prev,arcadeClears:[...prev.arcadeClears,arcade]})}/>:dialog==='style'?<><h2>Before we begin...</h2><p>Vesper: “The House remembers your face. But it can wait while you make it yours.” Save your look before starting.</p><Studio look={data.look} owned={data.wardrobe} save={look=>update({look})}/><p role="status">{appearance.status}</p><button className="primary" onClick={()=>beginTour(pendingTour??'desktop')}>Begin orientation</button></>:game?<WalletCabinet key={membership.profile?.id??'guest'} member={!!membership.profile} wallet={wallet} signIn={openMembership} practice={practice} savePractice={next=>{setPractice(next);persist(next)}} game={game}/>:help?<>
             {storageError&&<p role="alert">Saving is unavailable. Changes last until you reload.</p>}
             {!data.tourDone&&!entered&&<div className="tour-start"><h3>Welcome back, stranger.</h3><p>Let Vesper show you the House.</p><div className="tour-options"><button onClick={()=>startTour('desktop')}>Desktop tour</button><button onClick={()=>startTour('mobile')}>Mobile tour</button></div></div>}
-            <Menu data={data} update={update} room={room} position={position} sound={soundButton} view={view} toggleView={toggleView} onTour={startTour} claimQuest={claimQuest}/>
+            <Menu data={data} update={update} room={room} position={position} sound={soundButton} view={view} toggleView={toggleView} onTour={startTour} claimQuest={claimQuest} syncStatus={appearance.status}/>
             <button className="primary" onClick={()=>{fx('tap');enter(true);setHelp(false)}}>{entered?'Resume':'Enter the House'}</button>
-          </>:dialog==='counter'?<>
+          </>:dialog==='elevator'?<><h2>House elevator</h2><p>Current floor: {rooms[room]}</p><div className="tour-options">{otherFloors(room).map(f=><button key={f} onClick={()=>travel(f)}>{rooms[f]}</button>)}</div></>:dialog==='counter'?<>
             <h2>Lost &amp; Found</h2><p>{data.found.length} of 6 clues recovered. Claims are free and you keep your clues.</p>
-            <Rewards claim data={data} update={update}/><WardrobeShop data={data} update={update}/>
+            <Rewards claim data={data} update={update}/><WardrobeShop data={data} update={update} credits={practice.credits} purchase={purchase}/>
           </>:speaker?<DialogueBox key={dialog} speaker={speaker} quest={quest} accepted={Boolean(quest&&data.questAccepted.includes(quest.id))} accept={()=>{if(quest)save(prev=>prev.questAccepted.includes(quest.id)?prev:{...prev,questAccepted:[...prev.questAccepted,quest.id]})}} close={()=>setDialog(null)}/>:<>
             <h2>{relic?relic[0]:next?rooms[next]:'Welcome back, '+(membership.profile?.username??'stranger')+'.'}</h2>
-            <p>{relic?relic[1]:next==='gaming'?'Walk up to a machine and press E. You can also tap its name when it appears.':next==='prizes'?'Ride the lift to trade stories for souvenirs.':next?'Return to the lobby and penny arcade.':'“I’m Vesper. I keep the night register. You left six things behind last time. Start by the sofas.”'}</p>
+            <p>{relic?relic[1]:next==='gaming'?'Walk up to a machine and press E. You can also tap its name when it appears.':next?'Return to the lobby and penny arcade.':'“I’m Vesper. I keep the night register. You left six things behind last time. Start by the sofas.”'}</p>
             {relic&&<p className="note">Filed in Inventory · {data.found.length} / 6 recovered</p>}
             <button className="primary" onClick={()=>next?travel(next):setDialog(null)}>{next?'Enter '+rooms[next]:'Continue exploring'}</button>
           </>}

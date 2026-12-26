@@ -5,7 +5,7 @@ export const tourStops=[
   {id:'mobius',room:'reception',x:-3.1,z:4.1,title:'A curious resident',line:'That’s Möbius. Don’t mind him. He’s been here longer than most of us.',hint:'Follow me and say hello to the black cat.'},
   {id:'key',room:'reception',x:5.5,z:7.7,title:'Something left behind',line:'Oh! That looks familiar. Put it somewhere you can find it again.',hint:'Pick up the brass key near the sofas. It will appear in your hotbar.'},
   {id:'terminal',room:'reception',x:5.1,z:1.5,title:'Check in',line:'Your membership keeps your credits with you, even when you change devices.',hint:'Approach the membership terminal and open it. You may stay a guest.'},
-  {id:'gaming',room:'reception',x:-9.4,z:-11.35,title:'The gaming floor',line:'Come along. The machines are just through here. The other lift leads to Lost & Found.',hint:'Approach the cyan door and enter the gaming floor.'},
+  {id:'elevator',room:'reception',x:-9.4,z:-11.35,title:'The gaming floor',line:'Come along. The machines are just through here. You can select any floor.',hint:'Approach the cyan elevator, then choose Gaming floor.'},
   {id:'legacy',room:'gaming',x:0,z:-2.7,title:'FateL00p.exe',line:'Our oldest machine. It feels as though it remembers every visitor.',hint:'Follow me to the orbital cabinet. Open it to complete your orientation.'}
 ] as const satisfies readonly {id:Destination;room:RoomId;x:number;z:number;title:string;line:string;hint:string}[]
 export type Stop=typeof tourStops[number]
