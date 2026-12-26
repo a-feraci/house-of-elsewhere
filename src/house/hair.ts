@@ -34,7 +34,8 @@ export function hairstyle(head:T.Group,l:Look){
   const cap=new T.SphereGeometry(1,48,24)
   cap.scale(.147*vol**.32,.158*vol**.35,.157);cap.translate(0,.049,-.036)
   batches[0].push(cap)
-  const crop=l.style==='Crop',buns=l.style==='Twin buns',pony=l.style==='High pony'
+  const crop=l.style==='Crop',buns=l.style==='Twin buns',pony=l.style==='High pony',twins=l.style==='Twin tails'
+  const lengthScale=scale(l.hairLength,.28)
   const part=l.part==='Center'?0:.046
   for(const s of [-1,1]){
     for(let i=0;i<6;i++){
@@ -56,17 +57,21 @@ export function hairstyle(head:T.Group,l:Look){
     }
     for(let i=0;i<6;i++){
       const f=i/5,x=s*(.018+.12*f)
-      const length=crop ? .122:buns ? .15:pony ? .448:l.style==='Bob' ? .22:.53
+      const length=(crop ? .122:buns||twins ? .15:pony ? .448:l.style==='Bob' ? .22:.53)*lengthScale
       const offset=pony ? .36:1
       lock([[s*.024,.174,0],[x*.85,.12,-.14+.06*f],[x*vol*offset,.012,-.166+.083*f],
         [x*vol*offset*1.12,-length*.57,-.159+.06*f-(pony ? .096:0)],
         [x*vol*offset,-length*(.9+.1*Math.cos(i*7)),-.17+.04*f-(pony ? .06:0)]],
         (pony ? .027:.04)*vol,.044,i%3===2?0:1,l.style==='Bob' ? .55:.08)
     }
+    if(twins)for(let j=0;j<7;j++){
+      const f=j/6
+      lock([[s*.122,.135,-.078],[s*(.19+.025*f),.13,-.075-.04*f],[s*(.235+.03*f),-.08,-.06-.055*f],[s*(.24+.02*f),-.24*lengthScale,-.09-.04*f],[s*(.215+.035*f),-.43*lengthScale,-.065-.035*f]],.031*vol,.035,j%3===0?0:1)
+    }
     if(l.style==='Cascade'||l.style==='Bob'){
       for(let j=0;j<4;j++){
         const x=s*(.136+j*.011)*vol**.5
-        const end=l.style==='Bob'?-.205:-.435+j*.03
+        const end=(l.style==='Bob'?-.205:-.435+j*.03)*lengthScale
         lock([[s*.092,.137,.01],[x,.037,.013-j*.026],[x*1.03,-.113,.03-j*.025],
           [x*1.18,end*.76,.084-j*.052],[x*.94,end,.136-j*.086]],.032,.038,j===2?0:1,l.style==='Bob' ? .55:.04)
       }
@@ -74,7 +79,7 @@ export function hairstyle(head:T.Group,l:Look){
   }
   if(pony)for(let i=-3;i<=3;i++){
     lock([[0,.144,-.118],[i*.01,.197,-.19],[i*.018,.064,-.242],
-      [i*.021,-.154,-.247],[i*.018,-.39,-.21]],.034*vol,.044,i%2?1:0)
+      [i*.021,-.154*lengthScale,-.247],[i*.018,-.39*lengthScale,-.21]],.034*vol,.044,i%2?1:0)
   }
   batches.forEach((geos,i)=>{
     if(!geos.length)return

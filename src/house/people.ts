@@ -1,5 +1,5 @@
 import * as T from 'three'
-import type {Look,Prize} from './places'
+import type {Look,Prize,Find} from './places'
 
 function fabric(color:string,shine=false){
   return new T.MeshStandardMaterial({color,roughness:shine ? .28:.72,metalness:shine ? .5:.04})
@@ -69,7 +69,8 @@ export function person(look:Look){
   const group=new T.Group(),head=new T.Group(),body=new T.Group()
   group.add(body);body.add(head);head.position.y=1.589
   group.scale.y=scale(look.height,.1)
-  head.scale.set(.87,.87/group.scale.y,.87)
+  const headScale=.87*scale(look.headSize,.13)
+  head.scale.set(headScale,headScale/group.scale.y,headScale)
   const curved=look.shape==='Curved',gala=look.outfit==='Gala',circuit=look.outfit==='Circuit',coat=look.outfit==='Equinox'
   const skin=fabric(look.skin),ink=fabric('#16132a'),gold=fabric(look.trim,true)
   const cloth=fabric(look.fabricColor||colors[look.outfit]||colors.Midnight)
@@ -146,8 +147,8 @@ export function person(look:Look){
     oval(leg,lining,0,-.763,.045,.069,.061,.137)
     oval(leg,ink,0,-.804,.046,.071,.021,.14)
     oval(leg,gold,s*.061,-.688,.018,.009,.015,.02)
-    if(s===1&&look.carry){
-      const plush=toy(look.carry);plush.scale.setScalar(.32);plush.position.set(.045,-.61,.18);arm.add(plush)
+    if(s===1&&(look.carry||look.carryClue)){
+      const plush=look.carry?toy(look.carry):clueProp(look.carryClue as Find);plush.scale.setScalar(.32);plush.position.set(.045,-.61,.18);arm.add(plush)
     }
   }
   oval(body,gold,0,1.228,chest+.023,.022,.032,.009)
@@ -168,4 +169,57 @@ export function release(root:T.Object3D){
   root.traverse(o=>{if(o instanceof T.Mesh){o.geometry.dispose();materials.add(o.material)}})
   materials.forEach(m=>m.dispose())
   root.removeFromParent()
+}
+
+// A living feline rather than the collectible plush model.
+export function residentCat(){
+  const group=new T.Group(),fur=fabric('#171726'),chest=fabric('#353244'),pink=fabric('#ac638c'),iris=fabric('#b9f89f',true),dark=fabric('#08070e'),silver=fabric('#d5dfea',true)
+  const body=new T.Group();group.add(body)
+  oval(body,fur,0,.27,-.1,.21,.25,.4)
+  oval(body,chest,0,.29,.16,.15,.19,.19)
+  const head=new T.Group();head.position.set(0,.55,.22);body.add(head)
+  oval(head,fur,0,0,0,.22,.19,.18)
+  for(const side of [-1,1]){
+    const ear=new T.Mesh(new T.ConeGeometry(.10,.25,4),fur);ear.position.set(side*.143,.18,-.018);ear.rotation.z=-side*.25;head.add(ear)
+    const inner=new T.Mesh(new T.ConeGeometry(.06,.15,4),pink);inner.position.set(side*.143,.168,.052);inner.rotation.z=-side*.25;head.add(inner)
+    oval(body,fur,side*.125,.115,.23,.073,.155,.073);oval(body,fur,side*.125,.06,.29,.09,.055,.10)
+    oval(body,fur,side*.14,.105,-.34,.105,.12,.16)
+    oval(head,chest,side*.06,-.071,.15,.09,.06,.06)
+    for(let i=0;i<3;i++)piping(head,silver,.0015,[side*.075,-.06+i*.02,.187],[side*.205,-.075+i*.038,.19],[side*.30,-.08+i*.05,.12])
+  }
+  oval(head,pink,0,-.044,.207,.038,.021,.018)
+  const eyes=[-1,1].map(s=>{
+    const eye=new T.Group();eye.position.set(s*.095,.034,.151);eye.rotation.y=s*.23;head.add(eye)
+    oval(eye,iris,0,0,0,.062,.041,.024);oval(eye,dark,0,0,.021,.013,.036,.006);oval(eye,silver,-.018,.012,.024,.009,.009,.006)
+    return eye
+  })
+  const collar=new T.Mesh(new T.TorusGeometry(.142,.014,8,32),silver);collar.rotation.x=Math.PI/2;collar.position.set(0,.4,.12);body.add(collar)
+  oval(body,pink,0,.368,.266,.03,.044,.017)
+  const tail=new T.Group();tail.position.set(0,.27,-.42);body.add(tail)
+  piping(tail,fur,.047,[0,0,0],[.04,.14,-.19],[.20,.28,-.25],[.31,.35,-.19],[.32,.31,-.09])
+  return {group,pose(time:number,forceWink=false){
+    tail.rotation.y=.35*Math.sin(time*.002);head.rotation.y=.11*Math.sin(time*.001)
+    const wink=forceWink||time%5500>5030
+    eyes[0].scale.y=wink?.09:1;eyes[1].scale.y=time%7300>7150?.09:1
+    body.position.y=.006*Math.sin(time*.003)
+  }}
+}
+
+// Shared handheld clue meshes for third- and first-person views.
+export function clueProp(id:Find){
+  const g=new T.Group(),metal=fabric('#d2a777',true),silver=fabric('#bac7ee',true),violet=fabric('#bc83ff',true),paper=fabric('#e8d8b9')
+  function shape(geo:T.BufferGeometry,mat:T.Material,x:number,y:number,z:number){const m=new T.Mesh(geo,mat);m.position.set(x,y,z);g.add(m);return m}
+  if(id==='key'){
+    shape(new T.TorusGeometry(.18,.043,10,32),metal,0,.25,0)
+    shape(new T.BoxGeometry(.075,.58,.07),metal,0,-.09,0)
+    shape(new T.BoxGeometry(.21,.075,.07),metal,.08,-.29,0)
+    shape(new T.BoxGeometry(.16,.075,.07),metal,.05,-.39,0)
+  }else if(id==='token'||id==='thread'){
+    shape(new T.TorusGeometry(.27,id==='thread'?.075:.038,12,36),id==='thread'?violet:silver,0,0,0)
+    if(id==='token'){const m=shape(new T.CylinderGeometry(.23,.23,.045,40),silver,0,0,0);m.rotation.x=Math.PI/2;shape(new T.OctahedronGeometry(.13),metal,0,0,.038)}
+  }else{
+    shape(new T.BoxGeometry(.38,.55,.045),id==='echo'?silver:paper,0,0,0)
+    for(let i=0;i<4;i++)shape(new T.BoxGeometry(.27,.015,.009),id==='echo'?violet:metal,0,.17-i*.088,.03)
+  }
+  return g
 }

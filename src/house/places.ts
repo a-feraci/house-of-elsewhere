@@ -19,10 +19,11 @@ export const prizes={
 } as const
 export type Find=keyof typeof items
 export type Prize=keyof typeof prizes
-export type Destination=Find|Penny|'concierge'|'terminal'|'gaming'|'reception'|'legacy'|'neon'|'quantum'|'elevator'|'counter'
+export type Destination=Find|Penny|'concierge'|'terminal'|'gaming'|'reception'|'legacy'|'neon'|'quantum'|'elevator'|'counter'|'mobius'|'cipher'|'lumi'|'guest'
 export const names:Record<Destination,string>={
   concierge:'Concierge',terminal:'Membership',gaming:'Gaming floor',reception:'Reception',elevator:'Prize lift',counter:'Claim prizes',
   legacy:'FateL00p.exe',neon:'Neon Circuit',quantum:'Quantum Fracture',moon:'Moon Milk',berry:'Cherry Hex',bell:'Bellhop',
+  mobius:'Möbius',cipher:'Cipher',lumi:'Lumi',guest:'Ione',
   key:'Brass key',note:'Folded receipt',echo:'Voice chip',token:'Silver token',thread:'Violet thread',tag:'Luggage tag'
 }
 export type Target={id:Destination;x:number;z:number;radius:number}
@@ -31,13 +32,13 @@ export const spots:Record<RoomId,Target[]>={
     {id:'concierge',x:0,z:-5,radius:5.2},{id:'terminal',x:6.5,z:1.5,radius:2.4},
     {id:'gaming',x:-9.4,z:-13,radius:3.3},{id:'elevator',x:9.4,z:-13,radius:3.3},
     ...pennies.map((id,i)=>({id,x:-9.6,z:1.6+i*2.75,radius:2.05})),
-    {id:'key',x:6.8,z:8,radius:1.65},{id:'note',x:-5,z:-8,radius:1.65}],
+    {id:'mobius',x:-3.6,z:5.4,radius:1.9},{id:'guest',x:-6.9,z:-4.9,radius:1.6},{id:'key',x:6.8,z:8,radius:1.65},{id:'note',x:-5,z:-8,radius:1.65}],
   gaming:[
     {id:'reception',x:0,z:13.7,radius:2.35},{id:'legacy',x:0,z:-4.2,radius:2.8},
     ...[-7,0,7].flatMap(z=>[{id:'neon' as const,x:-6.3,z,radius:2.3},{id:'quantum' as const,x:6.3,z,radius:2.3}]),
-    {id:'echo',x:10,z:10,radius:1.65},{id:'token',x:-5,z:-11,radius:1.65}],
+    {id:'cipher',x:-4,z:8,radius:1.8},{id:'echo',x:10,z:10,radius:1.65},{id:'token',x:-5,z:-11,radius:1.65}],
   prizes:[{id:'counter',x:0,z:-2,radius:3.5},{id:'reception',x:0,z:13.7,radius:2.35},
-    {id:'thread',x:-8,z:0,radius:1.65},{id:'tag',x:7,z:-8,radius:1.65}]
+    {id:'lumi',x:5.1,z:.2,radius:1.9},{id:'thread',x:-8,z:0,radius:1.65},{id:'tag',x:7,z:-8,radius:1.65}]
 }
 export function nearest(room:RoomId,x:number,z:number){
   let near:Destination|null=null,distance=Infinity
@@ -47,16 +48,37 @@ export function nearest(room:RoomId,x:number,z:number){
   }
   return near
 }
-export const defaultLook={...settings,shape:'Curved',skin:'#d99572',hair:'#ff3c8d',style:'Twin buns',outfit:'Midnight',eyes:'#41b7bd',carry:'' as Prize|''}
+export const defaultLook={...settings,shape:'Curved',skin:'#d99572',hair:'#ff3c8d',style:'Twin buns',outfit:'Midnight',eyes:'#41b7bd',carry:'' as Prize|'',carryClue:'' as Find|''}
 export type Look=typeof defaultLook
+export type InventoryItem=Find|Prize
+export type Slot=InventoryItem|null
+export const inventoryName=(id:InventoryItem)=>id in items?items[id as Find][0]:prizes[id as Prize][0]
+export const inventoryIcon:Record<InventoryItem,string>={key:'🗝',note:'📜',echo:'◉',token:'◈',thread:'🧵',tag:'🏷',bunny:'🐇',cat:'🐈‍⬛',duck:'🐤',star:'✦'}
+export function slotsFor(found:Find[],owned:Prize[],raw?:unknown):Slot[]{
+  const valid=new Set<InventoryItem>([...found,...owned]), used=new Set<InventoryItem>()
+  const source=Array.isArray(raw)?raw:[...found,...owned]
+  return Array.from({length:5},(_,i)=>{
+    const id=source[i] as InventoryItem
+    if(!valid.has(id)||used.has(id))return null
+    used.add(id);return id
+  })
+}
+export function addSlot(slots:Slot[],id:InventoryItem):Slot[]{
+  if(slots.includes(id)||!slots.includes(null))return slots
+  const next=[...slots];next[next.indexOf(null)]=id;return next
+}
+export function assignSlot(slots:Slot[],index:number,id:Slot):Slot[]{
+  if(index<0||index>=5)return slots
+  const next=slots.map(x=>x===id?null:x);next[index]=id;return next
+}
 export function fresh(){
-  return {look:defaultLook,found:[] as Find[],owned:[] as Prize[],visited:['reception'] as RoomId[],seen:[] as Destination[]}
+  return {look:defaultLook,found:[] as Find[],owned:[] as Prize[],visited:['reception'] as RoomId[],seen:[] as Destination[],slots:Array<Slot>(5).fill(null),tourDone:false}
 }
 export type Progress=ReturnType<typeof fresh>
 export function readProgress(key:string):Progress{
   try{
     const data=JSON.parse(localStorage.getItem(key)??'null')
-    if(data?.look&&['found','owned','visited','seen'].every(k=>Array.isArray(data[k])))return {...data,look:{...defaultLook,...normalizeStyle(data.look)}}
+    if(data?.look&&['found','owned','visited','seen'].every(k=>Array.isArray(data[k])))return {...fresh(),...data,slots:slotsFor(data.found,data.owned,data.slots),tourDone:data.tourDone===true,look:{...defaultLook,...normalizeStyle(data.look)}}
   }catch{ /* private browsing */ }
   return fresh()
 }

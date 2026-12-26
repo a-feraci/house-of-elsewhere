@@ -55,3 +55,20 @@ export function fx(kind:'spin'|'deal'|'tap'|'win'|'break',delay=0){
   }else if(kind==='break')pulse(0,190,.65,1)
   else pulse(0,1750,.09,.55)
 }
+
+// Mechanical non-musical character effects; routed through the existing master mute.
+export function chargeFx(symbol:number,full:boolean,delay=0){
+  if(!ctx||!enabled)return
+  const audio=ctx, start=audio.currentTime+delay
+  const sweep=(at:number,from:number,to:number,length:number,type:OscillatorType,volume:number)=>{
+    const o=audio.createOscillator(),g=audio.createGain()
+    const t=start+at
+    o.type=type;o.frequency.setValueAtTime(from,t);o.frequency.exponentialRampToValueAtTime(to,t+length)
+    g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(volume,t+Math.min(.035,length/3));g.gain.exponentialRampToValueAtTime(.0001,t+length)
+    o.connect(g).connect(master);o.start(t);o.stop(t+length+.01)
+  }
+  if(symbol===0){sweep(0,105,540,full?.65:.22,'triangle',.095);if(full)sweep(.2,340,82,.5,'sine',.08)}
+  else if(symbol===3){for(let n=0;n<(full?4:2);n++)sweep(n*.075,190+n*110,85+n*70,.09,'square',.025)}
+  else if(symbol===4){sweep(0,870,230,.17,'sine',.065);if(full)sweep(.19,270,990,.24,'triangle',.05)}
+  else {sweep(0,1800,730,.19,'sine',.045);if(full)sweep(.18,2800,1100,.26,'sine',.035)}
+}

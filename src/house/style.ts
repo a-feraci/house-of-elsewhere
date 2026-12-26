@@ -1,13 +1,13 @@
 export const sliders={
-  height:'Height',shoulders:'Shoulder width',chest:'Chest depth',waist:'Waist width',hips:'Hip width',
-  face:'Face width',jaw:'Jaw shape',nose:'Nose width',lips:'Lip fullness',eyeSize:'Eye size',spacing:'Eye spacing',
-  tilt:'Eye tilt',brow:'Brow arch',lashes:'Lash length',liner:'Wing length',shadow:'Eye shadow',blush:'Blush',
-  lipstick:'Lip color',freckles:'Freckles',volume:'Hair volume',streaks:'Highlights'
+  height:'Height',headSize:'Head size',shoulders:'Shoulder width',chest:'Chest depth',waist:'Waist width',hips:'Hip width',
+  face:'Face width',jaw:'Jaw shape',nose:'Nose width',noseProfile:'Nose projection',lips:'Lip fullness',mouthWidth:'Mouth width',eyeSize:'Eye size',spacing:'Eye spacing',
+  tilt:'Eye tilt',brow:'Brow arch',browHeight:'Brow height',iris:'Iris size',lashes:'Lash length',liner:'Wing length',shadow:'Eye shadow',blush:'Blush',
+  lipstick:'Lip color',freckles:'Freckles',volume:'Hair volume',hairLength:'Hair length',streaks:'Highlights'
 }
 export type Slider=keyof typeof sliders
 export const settings={
-  height:50,shoulders:50,chest:50,waist:50,hips:50,face:50,jaw:50,nose:50,lips:50,eyeSize:50,spacing:50,
-  tilt:53,brow:50,lashes:50,liner:36,shadow:32,blush:34,lipstick:60,freckles:14,volume:50,streaks:30,
+  height:50,headSize:50,shoulders:50,chest:50,waist:50,hips:50,face:50,jaw:50,nose:50,noseProfile:50,lips:50,mouthWidth:50,eyeSize:50,spacing:50,
+  tilt:53,brow:50,browHeight:50,iris:50,lashes:50,liner:36,shadow:32,blush:34,lipstick:60,freckles:14,volume:50,hairLength:50,streaks:30,
   lipColor:'#b72c59',shadowColor:'#792c69',cheekColor:'#ec5d6a',highlight:'#ffc8df',trim:'#ffd386',
   fabricColor:'',finish:'Satin',adornment:'Drops',part:'Side'
 }

@@ -56,13 +56,15 @@ function paint(l:Look,closed:boolean){
       const shape=new Path2D(top+' Q16 46 -73 6Z')
       c.save();c.clip(shape)
       c.fillStyle='#fff3e8';c.fillRect(-80,-45,170,90)
+      const iris=scale(l.iris,.19)
+      c.save();c.translate(-6,-1);c.scale(iris,iris);c.translate(6,1)
       dot(-6,-1,30,dark);dot(-6,-1,26,l.eyes)
       for(let n=0;n<32;n++){
         const a=n*Math.PI/16
         c.strokeStyle=n%2?'#130b384a':'#fffbc451';c.lineWidth=2;c.beginPath()
         c.moveTo(-6+13*Math.cos(a),-1+13*Math.sin(a));c.lineTo(-6+24*Math.cos(a),-1+24*Math.sin(a));c.stroke()
       }
-      dot(-6,-1,14,'#100d1a')
+      dot(-6,-1,14,'#100d1a');c.restore()
       haze(0,-21,95,27,'#301431',.59)
       dot(-6-side*11,-10,6,'#fff');dot(-6+side*8,8,2.6,'#fff')
       c.restore()
@@ -78,13 +80,13 @@ function paint(l:Look,closed:boolean){
       }
     }
     c.restore()
-    c.save();c.translate(146+(l.spacing-50)*.46,0)
+    c.save();c.translate(146+(l.spacing-50)*.46,(50-l.browHeight)*.55)
     path('M-79 -89 Q-65 -105 41 '+(-119-arch)+' Q76 '+(-123-arch)+' 122 -75 Q70 '+(-103-arch)+' 41 '+(-100-arch)+' L-67 -69Z','#351c2a')
     c.restore();c.restore()
   }
   haze(0,116,37,24,'#fff9dc',.31)
   haze(0,306,108,28,'#702538',.16)
-  c.translate(0,247);c.scale(1,scale(l.lips,.42))
+  c.translate(0,247);c.scale(scale(l.mouthWidth,.23),scale(l.lips,.42))
   const color='#'+new T.Color(l.skin).lerp(new T.Color('#812837'),.56).lerp(new T.Color(l.lipColor),l.lipstick/100).getHexString()
   path('M-104 -7 C-52 -6 -38 -42 0 -25 C38 -42 52 -6 104 -7 Q0 70 -104 -7Z',color)
   path('M-103 -7 Q-51 0 -30 -3 Q0 2 30 -3 Q51 0 103 -7 Q0 16 -103 -7','#4d1324aa')
@@ -110,9 +112,10 @@ export function portrait(l:Look){
       if(Math.cos(a)>0){
         const eyeX=.058+(l.spacing-50)*.00017
         const dx=Math.abs(x)
-        const relief=.026*bell((y+.045)/.018)*bell(x/(.018*nose))
-          +.022*bell((y+.012)/.057)*bell(x/(.013*nose))
-          +.009*bell((y+.051)/.012)*bell((dx-.016*nose)/.01)
+        const profile=scale(l.noseProfile,.3)
+        const relief=profile*.026*bell((y+.045)/.018)*bell(x/(.018*nose))
+          +profile*.022*bell((y+.012)/.057)*bell(x/(.013*nose))
+          +profile*.009*bell((y+.051)/.012)*bell((dx-.016*nose)/.01)
           +.012*bell((y+.032)/.036)*bell((dx-.074)/.04)
           -.008*bell((y-.004)/.019)*bell((dx-eyeX)/.032)
           +.012*bell((y+.088)/.027)*bell(x/.045)

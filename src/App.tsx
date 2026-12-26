@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { loadSession, persist } from './games/session'
 import { soundOn } from './games/Sound'
 import WalletCabinet from './games/WalletCabinet'
@@ -10,7 +10,10 @@ import WalletPanel from './features/wallet/WalletPanel'
 import { createReception } from './world/reception/ReceptionWorld'
 import type { Destination, RoomId, View, WorldController, WorldState } from './world/reception/ReceptionWorld'
 
-import { items, names, rooms, readProgress, type Progress, type Find } from './house/places'
+import { items, names, rooms, readProgress, addSlot, prizes, type Progress, type Find, type Prize } from './house/places'
+import Hotbar from './house/Hotbar'
+import {tourStops,advanceTour,dialogue,type ControlMode} from './house/tour'
+import './house/arrival.css'
 import Menu,{ Rewards } from './house/Menu'
 import { fx } from './games/Sound'
 import type { Membership } from './auth/useMembership'
@@ -57,6 +60,18 @@ function House({membership}:{membership:Membership}){
   useEffect(()=>()=>{soundOn(false)},[])
   const [help,setHelp] = useState(()=>!membership.recovery)
   const [entered,enter]=useState(false)
+  const [tour,setTour]=useState<{mode:ControlMode;step:number}|null>(null)
+  const tourRef=useRef(tour)
+  const stop=tour?tourStops[tour.step]:null
+  const setOrientation=(value:typeof tour)=>{tourRef.current=value;setTour(value)}
+  const visitStop=useCallback((id:Destination,zone:RoomId)=>{
+    const current=tourRef.current
+    if(!current)return
+    const step=advanceTour(current.step,id,zone)
+    if(step===current.step)return
+    if(step===tourStops.length){tourRef.current=null;setTour(null);save(prev=>({...prev,tourDone:true}))}
+    else{const next={...current,step};tourRef.current=next;setTour(next)}
+  },[])
   useEffect(()=>{
     if(!host.current)return
     try {
@@ -67,9 +82,10 @@ function House({membership}:{membership:Membership}){
       },id=>{
         if(id in items){
           const found=id as Find
-          save(prev=>prev.found.includes(found)?prev:{...prev,found:[...prev.found,found]})
+          save(prev=>prev.found.includes(found)?prev:{...prev,found:[...prev.found,found],slots:addSlot(prev.slots,found)})
           fx('win')
         }else fx('tap')
+        if(id!=='gaming')visitStop(id,room)
         setDialog(id)
       },room)
       controller.current=world
@@ -79,7 +95,8 @@ function House({membership}:{membership:Membership}){
       const frame = requestAnimationFrame(()=>setFailure(true))
       return ()=>cancelAnimationFrame(frame)
     }
-  },[room])
+  },[room,visitStop])
+  useEffect(()=>{controller.current?.setGuide(stop??null)},[stop,room])
   useEffect(()=>{
     controller.current?.dress(data.look)
   },[data.look,room])
@@ -99,7 +116,34 @@ function House({membership}:{membership:Membership}){
     return ()=>window.removeEventListener('keydown',close)
   },[dialog,membership.recovery])
   const openMembership=()=>{if(document.pointerLockElement)document.exitPointerLock();setDialog('terminal');setHelp(false)}
-  const travel=(next:RoomId)=>{if(document.activeElement instanceof HTMLButtonElement)document.activeElement.blur();if(document.pointerLockElement)document.exitPointerLock();setState({nearby:null,locked:false});setFailure(false);setDialog(null);setHelp(false);setRoom(next);if(!data.visited.includes(next))update({visited:[...data.visited,next]})}
+  const travel=(next:RoomId)=>{if(next==='gaming')visitStop('gaming',room);if(document.activeElement instanceof HTMLButtonElement)document.activeElement.blur();if(document.pointerLockElement)document.exitPointerLock();setState({nearby:null,locked:false});setFailure(false);setDialog(null);setHelp(false);setRoom(next);if(!data.visited.includes(next))update({visited:[...data.visited,next]})}
+  const startTour=(mode:ControlMode)=>{
+    if(document.pointerLockElement)document.exitPointerLock()
+    setOrientation({mode,step:0});setHelp(false);setDialog(null);enter(true)
+    if(room!=='reception'){setState({nearby:null,locked:false});setFailure(false);setRoom('reception')}else controller.current?.reset()
+  }
+  const activateSlot=useCallback((i:number)=>{
+    const id=data.slots[i]
+    if(!id)return
+    fx('tap')
+    if(id in prizes){
+      const carry=id as Prize
+      save(prev=>({...prev,look:{...prev.look,carry:prev.look.carry===carry?'':carry,carryClue:''}}))
+    }else if(data.found.includes(id as Find)){
+      if(document.pointerLockElement)document.exitPointerLock()
+      const clue=id as Find,already=data.look.carryClue===clue
+      save(prev=>({...prev,look:{...prev.look,carry:'',carryClue:already?'':clue}}))
+      if(!already)setDialog(clue)
+    }
+  },[data.slots,data.found,data.look.carryClue])
+  useEffect(()=>{
+    const key=(e:KeyboardEvent)=>{
+      if(dialog||help||membership.recovery||e.repeat||e.ctrlKey||e.metaKey||(e.target as HTMLElement)?.closest?.('input,textarea,select'))return
+      if(/^[1-5]$/.test(e.key)){e.preventDefault();activateSlot(Number(e.key)-1)}
+    }
+    window.addEventListener('keydown',key);return ()=>window.removeEventListener('keydown',key)
+  },[dialog,help,membership.recovery,activateSlot])
+  const speaker=dialog&&dialog in dialogue?dialogue[dialog as keyof typeof dialogue]:null
   const openWallet=()=>{if(document.pointerLockElement)document.exitPointerLock();setDialog('wallet');setHelp(false)}
   const game=dialog==='legacy'||dialog==='neon'||dialog==='quantum'||dialog==='moon'||dialog==='berry'||dialog==='bell'?dialog:null
   const relic=dialog&&dialog in items?items[dialog as Find]:null
@@ -129,6 +173,12 @@ function House({membership}:{membership:Membership}){
       <div className="room-nav trail">{room==='reception'?'Penny slots ← · Lifts ahead':room==='gaming'?'Poker ← · Reels ↑ · Vault →':'Prize counter ↑'}</div>
       {state.locked&&!dialog&&!help&&!membership.recovery&&<div className="crosshair" aria-hidden="true"/>}
       {failure&&<section className="fallback"><h2>3D room unavailable</h2><p>Enable WebGL to explore the House. Your account and wallet are still available.</p><button className="primary" onClick={()=>location.reload()}>Retry</button></section>}
+      {!failure&&stop&&<aside className="tour-card" aria-live="polite">
+        <div className="tour-heading"><span>VESPER · ORIENTATION {tour!.step+1}/{tourStops.length}</span><button onClick={()=>setOrientation(null)}>End tour</button></div>
+        <strong>{stop.title}</strong><p>{stop.line}</p>
+        <div>{room!==stop.room?'Return to '+rooms[stop.room]+' to continue.':stop.hint} {tour?.mode==='mobile'?'Use the direction pad, drag to look, then tap the interaction button.':'Use WASD to move, drag to look, then press E near the target.'}</div>
+      </aside>}
+      {!failure&&<Hotbar data={data} activateSlot={activateSlot} selected={data.look.carry||data.look.carryClue||null}/>}
       {!failure&&<footer className="hud-bottom">
         <div className="movement" aria-label="Movement controls">
           <div className="dpad">
@@ -138,7 +188,7 @@ function House({membership}:{membership:Membership}){
           <div className="movement-copy"><b>WASD</b> Move <span>·</span> Drag to look<br/><span className="desktop-hint">Click scene for mouse look · Esc to release</span></div>
         </div>
         <div className="interaction">
-          {state.nearby?<button className="interact" onClick={()=>controller.current?.interact()}><kbd>E</kbd>{names[state.nearby]}</button>:<span className="explore-hint">Explore the {rooms[room]}</span>}
+          {state.nearby?<button className="interact" onClick={()=>controller.current?.interact()}><kbd>{tour?.mode==='mobile'?'Tap':'E'}</kbd>{names[state.nearby]}</button>:<span className="explore-hint">Explore the {rooms[room]}</span>}
         </div>
         <button className="hud-button reset" onClick={()=>controller.current?.reset()}>Reset position</button>
       </footer>}
@@ -148,12 +198,13 @@ function House({membership}:{membership:Membership}){
           <div className="modal-top"><span>{terminalOpen?'MEMBERSHIP TERMINAL':walletOpen?'PLAYER WALLET':game?'FATE//SYSTEM':title}</span>{game&&soundButton}{!membership.recovery&&<button autoFocus className="close" onClick={()=>{setDialog(null);setHelp(false)}} aria-label="Close">×</button>}</div>
           {terminalOpen?<MembershipTerminal membership={membership} onClose={()=>{setDialog(null);setHelp(false)}}/>:walletOpen?<WalletPanel wallet={wallet} member={Boolean(membership.profile)} onMembership={openMembership}/>:game?<WalletCabinet key={membership.profile?.id??'guest'} member={!!membership.profile} wallet={wallet} signIn={openMembership} practice={practice} savePractice={next=>{setPractice(next);persist(next)}} game={game}/>:help?<>
             {storageError&&<p role="alert">Saving is unavailable. Changes last until you reload.</p>}
-            <Menu data={data} update={update} room={room} position={position} sound={soundButton} view={view} toggleView={toggleView}/>
+            {!data.tourDone&&!entered&&<div className="tour-start"><h3>Welcome back, stranger.</h3><p>Let Vesper show you the House.</p><div className="tour-options"><button onClick={()=>startTour('desktop')}>Desktop tour</button><button onClick={()=>startTour('mobile')}>Mobile tour</button></div></div>}
+            <Menu data={data} update={update} room={room} position={position} sound={soundButton} view={view} toggleView={toggleView} onTour={startTour}/>
             <button className="primary" onClick={()=>{fx('tap');enter(true);setHelp(false)}}>{entered?'Resume':'Enter the House'}</button>
           </>:dialog==='counter'?<>
             <h2>Lost &amp; Found</h2><p>{data.found.length} of 6 clues recovered. Claims are free and you keep your clues.</p>
             <Rewards claim data={data} update={update}/>
-          </>:<>
+          </>:speaker?<div className="npc-dialog"><small>{speaker.role}</small><h2>{speaker.name}</h2><p>{speaker.line}</p><p className="note">{speaker.after}</p><button className="primary" onClick={()=>setDialog(null)}>Continue</button></div>:<>
             <h2>{relic?relic[0]:next?rooms[next]:'Welcome back, '+(membership.profile?.username??'stranger')+'.'}</h2>
             <p>{relic?relic[1]:next==='gaming'?'Walk up to a machine and press E. You can also tap its name when it appears.':next==='prizes'?'Ride the lift to trade stories for souvenirs.':next?'Return to the lobby and penny arcade.':'“I’m Vesper. I keep the night register. You left six things behind last time. Start by the sofas.”'}</p>
             {relic&&<p className="note">Filed in Inventory · {data.found.length} / 6 recovered</p>}

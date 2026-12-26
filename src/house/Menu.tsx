@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import Studio from './Studio'
-import { items, names, prizes, rooms, spots } from './places'
-import type { Prize, Progress, RoomId } from './places'
+import { items, names, prizes, rooms, spots, addSlot, assignSlot, inventoryName } from './places'
+import type { Prize, Progress, RoomId, Slot } from './places'
 
 import './house.css'
 
@@ -12,8 +12,8 @@ export function Rewards({data,update,claim=false}:Save&{claim?:boolean}){
     if(!claim&&!owned)return null
     return <article key={id}>
       <strong>{name}</strong><p>{text}</p>
-      {owned?<button onClick={()=>update({look:{...data.look,carry:held?'':id}})}>{held?'Put away':'Carry'}</button>:
-      <button disabled={data.found.length<need} onClick={()=>update({owned:[...data.owned,id],look:{...data.look,carry:id}})}>{data.found.length>=need?'Claim & carry':need+' finds needed'}</button>}
+      {owned?<button onClick={()=>update({look:{...data.look,carry:held?'':id,carryClue:''}})}>{held?'Put away':'Carry'}</button>:
+      <button disabled={data.found.length<need} onClick={()=>update({owned:[...data.owned,id],slots:addSlot(data.slots,id),look:{...data.look,carry:id,carryClue:''}})}>{data.found.length>=need?'Claim & carry':need+' finds needed'}</button>}
     </article>
   })}</div>
 }
@@ -43,8 +43,8 @@ export function Chart({room,data,position,guide=false}:{room:RoomId;data:Progres
   </div>
 }
 const pages=['Map','Inventory','Style','Settings']
-export default function Menu({room,data,update,position,sound,view,toggleView}:Save&{
- room:RoomId;position:{x:number;z:number};sound:React.ReactNode;view:string;toggleView:()=>void
+export default function Menu({room,data,update,position,sound,view,toggleView,onTour}:Save&{
+ room:RoomId;position:{x:number;z:number};sound:React.ReactNode;view:string;toggleView:()=>void;onTour:(mode:'desktop'|'mobile')=>void
 }){
   const [tab,page]=useState('Map')
   const [floor,show]=useState(room)
@@ -57,11 +57,14 @@ export default function Menu({room,data,update,position,sound,view,toggleView}:S
       <p>Move with WASD or the arrows. Press E or tap the prompt to interact. {floor==='reception'?'Find the penny machines on the left. The far doors lead to games on the left and prizes on the right.':floor==='gaming'?'Poker is on the left, reels ahead and crystals on the right. Return behind you.':'Go straight to the counter. The return lift is behind you.'}</p>
     </>:tab==='Inventory'?<>
       <h2>Things that followed you</h2><strong>{data.found.length} / 6 clues · {data.owned.length} / 4 prizes</strong>
+      <div className="slot-editor">{data.slots.map((id,i)=><label key={i}>Slot {i+1}<select aria-label={'Assign slot '+(i+1)} value={id??''} onChange={e=>update({slots:assignSlot(data.slots,i,(e.target.value||null) as Slot)})}>
+        <option value="">Empty</option>{[...data.found,...data.owned].map(v=><option key={v} value={v}>{inventoryName(v)}</option>)}
+      </select></label>)}</div>
       <Rewards data={data} update={update}/>
       {data.found.map(id=><details key={id}><summary>{items[id][0]}</summary><p>{items[id][1]}</p></details>)}
       <p>Look for gold sparks near the floor. Take your finds to Lost & Found via the right lift in reception.</p>
     </>:tab==='Style'?<Studio look={data.look} save={look=>update({look})}/>:<>
-      <h2>House settings</h2>{sound} <button onClick={toggleView}>Camera · {view} person</button>
+      <h2>House settings</h2><div className="tour-options"><button onClick={()=>onTour('desktop')}>Desktop tutorial</button><button onClick={()=>onTour('mobile')}>Mobile tutorial</button></div>{sound} <button onClick={toggleView}>Camera · {view} person</button>
       <p>Move with WASD, arrows or the direction pad. Drag to look. Click the room to lock the mouse. Press E or tap the nearby prompt. Esc closes a panel or frees the mouse. M opens this menu.</p>
       <p>Wardrobe, finds and prizes save on this browser for the current profile. Wallet credits sync through your account.</p>
     </>}

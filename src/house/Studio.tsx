@@ -6,10 +6,10 @@ import type {Look} from './places'
 import './studio.css'
 
 const groups={
-  Face:['face','jaw','nose','lips','eyeSize','spacing','tilt','brow'],
+  Face:['face','jaw','nose','noseProfile','lips','mouthWidth','eyeSize','iris','spacing','tilt','brow','browHeight'],
   Makeup:['lashes','liner','shadow','blush','lipstick','freckles'],
-  Hair:['volume','streaks'],
-  Body:['height','shoulders','chest','waist','hips'],
+  Hair:['volume','hairLength','streaks'],
+  Body:['height','headSize','shoulders','chest','waist','hips'],
   Outfit:[]
 } as const
 type Panel=keyof typeof groups
@@ -90,7 +90,7 @@ export default function Studio({look,save}:{look:Look;save:(next:Look)=>void}){
       </div>
       <div className="studio-controls" key={panel}>
         {panel==='Face'&&<>{color('skin','Skin')}{color('eyes','Iris')}</>}
-        {panel==='Hair'&&<>{select('style','Cut',['Twin buns','Crop','Cascade','Bob','High pony'])}{select('part','Part',['Center','Side'])}{color('hair','Base color')}{color('highlight','Highlight color')}</>}
+        {panel==='Hair'&&<>{select('style','Cut',['Twin buns','Crop','Cascade','Bob','High pony','Twin tails'])}{select('part','Part',['Center','Side'])}{color('hair','Base color')}{color('highlight','Highlight color')}</>}
         {panel==='Body'&&select('shape','Silhouette',['Curved','Straight'])}
         {panel==='Makeup'&&<>
           <div className="presets">{Object.entries(palettes).map(([name,p])=><button key={name} onClick={()=>edit(p)}>{name}</button>)}</div>

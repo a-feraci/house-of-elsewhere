@@ -4,14 +4,16 @@ import { brand } from '../../components/brand'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 
 import { defaultLook, items, names, nearest, pennies, spots, walkable } from '../../house/places'
-import type { Destination, Look, RoomId } from '../../house/places'
-import { person, release, toy } from '../../house/people'
+import type { Destination, Look, RoomId, Find } from '../../house/places'
+import { person, release, toy, residentCat, clueProp } from '../../house/people'
+import { guideRoute, type Stop, type Point } from '../../house/tour'
 export type { Destination, RoomId } from '../../house/places'
 export type View = 'first' | 'third'
 export type WorldState = { nearby: Destination | null; locked: boolean }
 export interface WorldController {
   position(): {x:number;z:number}
   dress(look:Look):void
+  setGuide(stop:Stop|null):void
   reset(): void
   setView(view: View): void
   setMovement(key: string, pressed: boolean): void
@@ -23,6 +25,9 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   const gaming = zone === 'gaming'
   const animations: Array<(now:number)=>void> = []
   const prizes=zone==='prizes'
+  const vesperLook:Look={...defaultLook,style:'Bob',hair:'#eccda1',highlight:'#fff3ac',outfit:'Gala',skin:'#a56749',eyes:'#789177',lipColor:'#740a39',lipstick:91,liner:72,shadow:58,adornment:'Hoops',jaw:61}
+  let guide:ReturnType<typeof person>|null=null, guidePath:Point[]=[], guideActive=false
+  let guideStop:Stop|null=null
   const scene = new THREE.Scene()
   scene.background = new THREE.Color(0x090913)
   scene.fog = new THREE.FogExp2(0x10091c, .018)
@@ -36,6 +41,8 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   renderer.domElement.setAttribute('aria-label', '3D '+(gaming?'gaming floor':prizes?'prize floor':'reception lobby')+'. Drag or click to look, use WASD or the on-screen controls to move.')
   host.appendChild(renderer.domElement)
   const camera = new THREE.PerspectiveCamera(65, 1, .1, 110)
+  scene.add(camera)
+  let handItem:THREE.Group|null=null
   const pmrem = new THREE.PMREMGenerator(renderer)
   const room = new RoomEnvironment()
   const env = pmrem.fromScene(room, .05)
@@ -167,10 +174,10 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   ring(3.25,.055,cyan,0,1.24,-5)
   cylinder(3.48,3.31,.17,gold,0,1.42,-5)
   cylinder(3.01,3.01,.04,black,0,1.52,-5)
-  const concierge=person({...defaultLook,style:'Bob',hair:'#eccda1',highlight:'#fff3ac',outfit:'Gala',skin:'#a56749',eyes:'#789177',lipColor:'#740a39',lipstick:91,liner:72,shadow:58,adornment:'Hoops',jaw:61})
+  const concierge=person(vesperLook);guide=concierge
   const attendant=concierge.group
   attendant.position.set(0,.38,-2.64);attendant.scale.setScalar(1.27);scene.add(attendant)
-  animations.push(t=>concierge.pose(t,false))
+  animations.push(t=>{if(!guideActive)concierge.pose(t,false)})
   for(const x of [-1.9,1.9]) {
     const screen=box(.95,.6,.1,black,x,1.9,-4.6); screen.rotation.x=-.2
     sign(['CHECK-IN'],.86,.3,x,1.91,-4.53,'#6feaff')
@@ -301,6 +308,29 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
       animations.push(now=>{orb.rotation.y=now*.00055;orb.position.y=1.5+Math.sin(now*.0015+z)*.14})
     }
   }
+  // Residents have their own faces, outfits and short dialogue encounters.
+  const residentLooks:Partial<Record<Destination,Look>>={
+    guest:{...defaultLook,shape:'Straight',style:'Cascade',hair:'#322d59',highlight:'#a3baff',skin:'#d3a886',outfit:'Equinox',eyes:'#c8a9ff',lipstick:26,adornment:'None'},
+    cipher:{...defaultLook,shape:'Straight',style:'Crop',hair:'#dcebf4',highlight:'#947fe7',skin:'#93644d',outfit:'Circuit',eyes:'#80e6f5',lipstick:0,liner:0,lashes:4,shadow:0,blush:0,adornment:'None',shoulders:85,jaw:84},
+    lumi:{...defaultLook,style:'Twin buns',hair:'#e8a1ff',highlight:'#81fff0',skin:'#f0c2a1',outfit:'Gala',fabricColor:'#68295e',eyes:'#b5dffd',adornment:'Drops'}
+  }
+  for(const spot of spots[zone]){
+    const look=residentLooks[spot.id]
+    if(look){
+      const npc=person(look);npc.group.position.set(spot.x,0,spot.z);scene.add(npc.group)
+      npc.group.rotation.y=spot.x<0?.3:-.35
+      const label=sign([names[spot.id]],1.4,.36,spot.x,2.05,spot.z+.24,'#d8dcff')
+      animations.push(t=>{npc.pose(t,false);label.quaternion.copy(camera.quaternion)})
+    }
+    if(spot.id==='mobius'){
+      const cat=residentCat();cat.group.position.set(spot.x,0,spot.z);cat.group.scale.setScalar(.82);scene.add(cat.group)
+      const label=sign(['MÖBIUS'],1.2,.32,spot.x,.88,spot.z+.18,'#c9b9ff')
+      animations.push(t=>{cat.pose(t);label.quaternion.copy(camera.quaternion)})
+    }
+  }
+  const guideBeacon=new THREE.Group();scene.add(guideBeacon);guideBeacon.visible=false
+  ring(.7,.04,cyan,0,.08,0,guideBeacon);ring(.52,.023,pink,0,.09,0,guideBeacon)
+  const beaconPoint=mesh(new THREE.OctahedronGeometry(.115),cyan,0,2.26,0,guideBeacon)
   // Fine dust points provide depth without obscuring navigation.
   const dust=new Float32Array(450*3)
   for(let i=0;i<dust.length;i+=3){dust[i]=(Math.random()-.5)*27; dust[i+1]=Math.random()*8.5+.3; dust[i+2]=(Math.random()-.5)*29}
@@ -364,6 +394,20 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   let frame=0,last=performance.now()
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
   let rendered=false
+  function setGuide(stop:Stop|null){
+    guideStop=stop?.room===zone?stop:null
+    guideBeacon.visible=!!guideStop
+    if(!guideStop){
+      guideActive=false;guidePath=[]
+      if(guide){if(zone==='reception'){guide.group.position.set(0,.38,-2.64);guide.group.scale.setScalar(1.27);guide.group.rotation.y=0}else{release(guide.group);guide=null}}
+      return
+    }
+    guideBeacon.position.set(guideStop.x,0,guideStop.z)
+    if(!guide){guide=person(vesperLook);scene.add(guide.group);guide.group.position.set(-.9,0,8.7)}
+    if(!guideActive&&zone==='reception'){guide.group.position.set(0,0,-.45);guide.group.scale.setScalar(1.05)}
+    guideActive=true;guidePath=guideRoute(zone,guide.group.position,guideStop)
+  }
+
   function tick(now:number){
     if(host.closest("[inert]")&&rendered){keys.clear();last=now;frame=requestAnimationFrame(tick);return}
     const dt=Math.min((now-last)/1000,.04);last=now
@@ -383,13 +427,29 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
     else {camera.position.copy(pos).addScaledVector(look,-3.1).add(new THREE.Vector3(0,2.65,0));camera.position.x=THREE.MathUtils.clamp(camera.position.x,-13.9,13.9);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-15.5,15.5);camera.lookAt(pos.clone().addScaledVector(ray,2).add(new THREE.Vector3(0,1.1,0)))}
     const n=nearest(zone,pos.x,pos.z)
     if(n!==nearby){nearby=n;emit()}
+    if(guideActive&&guide){
+      const point=guidePath[0],gp=guide.group.position
+      if(point){
+        const dx=point.x-gp.x,dz=point.z-gp.z,dist=Math.hypot(dx,dz),step=Math.min(dist,dt*2.6)
+        if(dist<.045)guidePath.shift()
+        else{gp.x+=dx/dist*step;gp.z+=dz/dist*step;guide.group.rotation.y=Math.atan2(dx,dz)}
+      }else guide.group.rotation.y=Math.atan2(pos.x-gp.x,pos.z-gp.z)
+      if(!reduced)guide.pose(now,!!point)
+    }
+    if(guideStop&&!reduced){beaconPoint.position.y=2.26+.12*Math.sin(now*.003);beaconPoint.rotation.y=now*.0015}
+    if(handItem)handItem.visible=view==='first'
     if(!reduced){animations.forEach(fn=>fn(now));particles.rotation.y=now*.000009}
     renderer.render(scene,camera);rendered=true;frame=requestAnimationFrame(tick)
   }
   frame=requestAnimationFrame(tick)
   return {
     position(){return {x:pos.x,z:pos.z}},
-    dress(look){release(model.group);model=person(look);avatar.add(model.group)},
+    dress(look){
+      release(model.group);model=person(look);avatar.add(model.group)
+      if(handItem){release(handItem);handItem=null}
+      if(look.carry||look.carryClue){handItem=look.carry?toy(look.carry):clueProp(look.carryClue as Find);handItem.position.set(.37,-.30,-.82);handItem.scale.setScalar(.42);handItem.rotation.y=-.3;camera.add(handItem)}
+    },
+    setGuide,
     reset(){pos.set(0,0,10.8);yaw=0;pitch=-.035;keys.clear()},
     setView(v){view=v},
     setMovement(k,pressed){if(pressed)keys.add(k);else keys.delete(k)},
