@@ -47,3 +47,25 @@ export function vipSpin(old:VipState,bet:number,board=spin()){
   const anomaly=board.length===16&&[3,12,15].every(i=>board[i]===board[0])
   return {board,hits,paid,free,cost,activated,charge,anomaly,next:{credits:old.credits-cost+paid,free:old.free-(old.free?1:0)+free,meters,tokens,rounds:old.rounds+1,anomalies:(old.anomalies??0)+(anomaly?1:0)}}
 }
+
+// Report a naturally occurring two-of-three pattern on losing boards; never alter the draw.
+export function nearLine(board:number[],bet:number):number[]{
+  if(vipScore(board,bet).length)return []
+  const lines=board.length===16?expandedPaylines:paylines
+  for(const line of lines)for(const ids of [line.slice(0,3),...(line.length===4?[line.slice(1)]:[])]){
+    const s=board[ids[0]]
+    if(s===board[ids[1]]&&s!==board[ids[2]])return ids.slice(0,2)
+  }
+  return []
+}
+export function simulateVip(rows:3|4,bet:number,rounds:number,seed=77){
+  let state={...newVip(),credits:1e9},staked=0,paid=0,base=0,hits=0,freeUsed=0,freeAwarded=0
+  const random=()=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)/4294967296)
+  for(let i=0;i<rounds;i++){
+    const board=vipBoard(rows,random),r=vipSpin(state,bet,board)
+    if(!r)throw Error('Invalid simulation input')
+    base+=r.hits.reduce((n,h)=>n+h.paid,0);if(r.hits.length)hits++
+    staked+=r.cost;paid+=r.paid;freeUsed+=r.cost===0?1:0;freeAwarded+=r.free;state=r.next
+  }
+  return {rounds,staked,paid,baseRtp:100*base/(rounds*bet),observedRtp:staked?100*paid/staked:null,hitRate:100*hits/rounds,freeUsed,freeAwarded,queued:state.free}
+}

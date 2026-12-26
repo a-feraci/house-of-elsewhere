@@ -36,6 +36,7 @@ export function guideRoute(room:RoomId,from:Point,to:Point):Point[]{
   path.reverse();return path.slice(1)
 }
 export const dialogue={
+ concierge:{name:'Vesper',role:'Concierge',line:'Welcome back, stranger. I keep the night register. You left six things behind last time.',after:'Start by the sofas. And if the cat recognizes you, try not to look surprised.'},
   mobius:{name:'Möbius',role:'Resident cat',line:'Möbius watches you for a long moment. Then he winks. Did he just…?',after:'You could swear you heard a very quiet “finally.”'},
   cipher:{name:'Cipher',role:'Machine technician',line:'You’re back? Huh. Your file says you’ve never checked in before. Must be a software bug.',after:'“If the screens start showing your reflection from the wrong angle, tell me. Or don’t.”'},
   lumi:{name:'Lumi',role:'Lost & Found attendant',line:'I keep the things people forget. Sometimes people forget things they haven’t lost yet.',after:'“Bring me your finds. We’ll see what belongs to you.”'},

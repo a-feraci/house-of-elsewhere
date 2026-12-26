@@ -50,10 +50,11 @@ function paint(l:Look,closed:boolean){
     haze(13,-32,140,87,l.shadowColor,l.shadow*.009)
     haze(65,-35,77,54,l.shadowColor,l.shadow*.007)
     path('M-65 -15 Q0 -65 80 -18','#46183050',3)
-    const top='M-73 6 Q-18 -42 49 -20 Q64 -15 80 -11'
+    const top=l.eyeStyle==='Round'?'M-73 6 Q-13 -70 50 -27 Q66 -14 80 -11':l.eyeStyle==='Upturned'?'M-73 6 Q-10 -47 49 -32 Q68 -28 80 -24':'M-73 6 Q-18 -42 49 -20 Q64 -15 80 -11'
+    const bottom=l.eyeStyle==='Round'?' Q10 67 -73 6Z':' Q16 46 -73 6Z'
     const edge=closed?'M-73 6 Q0 37 80 -11':top
     if(!closed){
-      const shape=new Path2D(top+' Q16 46 -73 6Z')
+      const shape=new Path2D(top+bottom)
       c.save();c.clip(shape)
       c.fillStyle='#fff3e8';c.fillRect(-80,-45,170,90)
       const iris=scale(l.iris,.19)
@@ -68,14 +69,14 @@ function paint(l:Look,closed:boolean){
       haze(0,-21,95,27,'#301431',.59)
       dot(-6-side*11,-10,6,'#fff');dot(-6+side*8,8,2.6,'#fff')
       c.restore()
-      path('M-71 7 Q18 46 80 -11','#5c2a3899',2.8)
+      path(l.eyeStyle==='Round'?'M-73 6 Q10 67 80 -11':l.eyeStyle==='Upturned'?'M-73 6 Q16 46 80 -24':'M-73 6 Q18 46 80 -11','#5c2a3899',2.8)
     }
     path(edge,dark,3+l.liner*.071)
     if(l.liner>0)path('M38 -22 Q76 -14 '+(80+l.liner*.57)+' '+(-12-l.liner*.45)+' Q90 -8 69 -2Z','#1d1123')
-    if(l.lashes>0){
+    if(l.lashes>0&&!closed){
       for(let j=0;j<10;j++){
-        const x=4+j*8,y=closed?13-x*x*.004:-25+x*x*.0027
-        const h=(.22+j*.06)*l.lashes*.44
+        const x=4+j*8,y=(l.eyeStyle==='Round'?-31:l.eyeStyle==='Upturned'?-29:-22)+((x-30)**2)*.004
+        const h=(.38+j*.075)*l.lashes*.58
         path('M'+x+' '+y+' q'+(h*.57)+' -1 '+h+' '+(-h*.92)+' q'+(-h*.54)+' '+(h+3)+' -'+(h+4)+' '+(h*.92+3)+'Z',dark)
       }
     }
@@ -88,7 +89,7 @@ function paint(l:Look,closed:boolean){
   haze(0,306,108,28,'#702538',.16)
   c.translate(0,247);c.scale(scale(l.mouthWidth,.23),scale(l.lips,.42))
   const color='#'+new T.Color(l.skin).lerp(new T.Color('#812837'),.56).lerp(new T.Color(l.lipColor),l.lipstick/100).getHexString()
-  path('M-104 -7 C-52 -6 -38 -42 0 -25 C38 -42 52 -6 104 -7 Q0 70 -104 -7Z',color)
+  path(l.mouthStyle==='Rounded'?'M-104 -7 C-62 -8 -45 -36 0 -36 C45 -36 62 -8 104 -7 Q0 70 -104 -7Z':l.mouthStyle==='Soft smile'?'M-104 -16 Q0 -43 104 -16 Q0 66 -104 -16Z':'M-104 -7 C-52 -6 -38 -42 0 -25 C38 -42 52 -6 104 -7 Q0 70 -104 -7Z',color)
   path('M-103 -7 Q-51 0 -30 -3 Q0 2 30 -3 Q51 0 103 -7 Q0 16 -103 -7','#4d1324aa')
   path('M-37 15 Q-9 23 20 16','#ffdddc9c',4)
   const map=new T.CanvasTexture(canvas)
@@ -113,8 +114,8 @@ export function portrait(l:Look){
         const eyeX=.058+(l.spacing-50)*.00017
         const dx=Math.abs(x)
         const profile=scale(l.noseProfile,.3)
-        const relief=profile*.026*bell((y+.045)/.018)*bell(x/(.018*nose))
-          +profile*.022*bell((y+.012)/.057)*bell(x/(.013*nose))
+        const relief=profile*(l.noseStyle==='Button'?.033:l.noseStyle==='Straight'?.022:.026)*bell((y+.045)/(l.noseStyle==='Button'?.015:.018))*bell(x/(.018*nose))
+          +profile*(l.noseStyle==='Button'?.01:l.noseStyle==='Straight'?.035:.022)*bell((y+.012)/.057)*bell(x/(.013*nose))
           +profile*.009*bell((y+.051)/.012)*bell((dx-.016*nose)/.01)
           +.012*bell((y+.032)/.036)*bell((dx-.074)/.04)
           -.008*bell((y-.004)/.019)*bell((dx-eyeX)/.032)

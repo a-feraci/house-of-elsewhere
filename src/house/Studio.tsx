@@ -9,14 +9,14 @@ const groups={
   Face:['face','jaw','nose','noseProfile','lips','mouthWidth','eyeSize','iris','spacing','tilt','brow','browHeight'],
   Makeup:['lashes','liner','shadow','blush','lipstick','freckles'],
   Hair:['volume','hairLength','streaks'],
-  Body:['height','headSize','shoulders','chest','waist','hips'],
+  Body:['height','width','headSize','shoulders','chest','waist','hips'],
   Outfit:[]
 } as const
 type Panel=keyof typeof groups
 type Zoom='Portrait'|'Outfit'|'Full'
 const zooms:Zoom[]=['Portrait','Outfit','Full']
 const panels=Object.keys(groups) as Panel[]
-type Choice='shape'|'style'|'part'|'finish'|'outfit'|'adornment'
+type Choice='shape'|'style'|'part'|'finish'|'outfit'|'adornment'|'mouthStyle'|'noseStyle'|'eyeStyle'|'bangs'|'shoes'|'accessory'
 type Tint='skin'|'hair'|'highlight'|'eyes'|'shadowColor'|'lipColor'|'cheekColor'|'fabricColor'|'trim'
 
 function Mirror({look,zoom,angle}:{look:Look;zoom:Zoom;angle:number}){
@@ -39,9 +39,9 @@ function Mirror({look,zoom,angle}:{look:Look;zoom:Zoom;angle:number}){
           if(model)release(model.group)
           model=person(l);previous=l;scene.add(model.group)
         }
-        const factor=scale(l.height,.1)
-        const y=(z==='Portrait'?1.566:z==='Outfit'?1.16:.93)*factor
-        const distance=z==='Portrait'?1.22:z==='Outfit'?2.65:4.18*factor
+        const factor=scale(l.height,.24)
+        const y=(z==='Portrait'?1.566:z==='Outfit'?1.16:.93)*(z==='Full'?1:factor)
+        const distance=z==='Portrait'?1.22:z==='Outfit'?2.65:5.1
         camera.position.set(0,y+.026,distance);camera.lookAt(0,y,0)
         model.group.rotation.y=a*Math.PI/180
         renderer.render(scene,camera)
@@ -89,8 +89,8 @@ export default function Studio({look,save}:{look:Look;save:(next:Look)=>void}){
         <button className="straight" onClick={()=>rotate(0)}>Face forward</button>
       </div>
       <div className="studio-controls" key={panel}>
-        {panel==='Face'&&<>{color('skin','Skin')}{color('eyes','Iris')}</>}
-        {panel==='Hair'&&<>{select('style','Cut',['Twin buns','Crop','Cascade','Bob','High pony','Twin tails'])}{select('part','Part',['Center','Side'])}{color('hair','Base color')}{color('highlight','Highlight color')}</>}
+        {panel==='Face'&&<>{color('skin','Skin')}{color('eyes','Iris')}{select('eyeStyle','Eye shape',['Almond','Round','Upturned'])}{select('noseStyle','Nose shape',['Button','Classic','Straight'])}{select('mouthStyle','Mouth shape',['Rounded','Cupid','Soft smile'])}</>}
+        {panel==='Hair'&&<>{select('style','Cut',['Twin buns','Crop','Cascade','Bob','High pony','Twin tails','Cyber bob','Space knots'])}{select('part','Part',['Center','Side'])}{select('bangs','Bangs',['Side sweep','V bangs','Blunt','Micro','Curtain'])}{color('hair','Base color')}{color('highlight','Highlight color')}</>}
         {panel==='Body'&&select('shape','Silhouette',['Curved','Straight'])}
         {panel==='Makeup'&&<>
           <div className="presets">{Object.entries(palettes).map(([name,p])=><button key={name} onClick={()=>edit(p)}>{name}</button>)}</div>
@@ -98,7 +98,7 @@ export default function Studio({look,save}:{look:Look;save:(next:Look)=>void}){
         </>}
         {panel==='Outfit'&&<>
           {select('outfit','Cut',Object.keys(colors))}{select('finish','Finish',['Satin','Velvet','Gloss'])}
-          {color('fabricColor','Fabric')}{color('trim','Trim')}{select('adornment','Earrings',['Drops','Hoops','None'])}
+          {color('fabricColor','Fabric')}{color('trim','Trim')}{select('adornment','Earrings',['None','Drops','Hoops'])}{select('shoes','Shoes',['Tech boots','Platform boots','Sneakers','Chrome platforms'])}{select('accessory','Accessory',['None','Visor','Kitty ears','Headset','Halo','Chrome visor'])}
         </>}
         {groups[panel].map(slider)}
         <button onClick={()=>edit(Object.fromEntries(groups[panel].map(k=>[k,settings[k]])))} hidden={!groups[panel].length}>Reset sliders</button>

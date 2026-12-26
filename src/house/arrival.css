@@ -23,3 +23,27 @@
 /* The tutorial already supplies the navigation instructions. */
 .elsewhere:has(.tour-card) .trail{display:none}
 @media(min-width:761px) and (max-width:1120px){.movement-copy .desktop-hint{display:none}.movement-copy{max-width:155px;line-height:1.45}.hud-bottom .movement{gap:7px}}
+.dialogue-overlay{background:transparent!important;backdrop-filter:none!important;align-items:flex-end!important;padding:0 12px 18px!important}
+.dialogue-overlay .modal{width:min(680px,100%);max-height:48vh;overflow:auto;background:linear-gradient(125deg,#0b1023f5,#252042f5);border-color:#88d8ff;box-shadow:0 0 45px #926fff44}
+.type-line{white-space:pre-line;min-height:4em}
+.dialog-actions,.arcade-buttons{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.quest-offer{border:1px solid #a38aff66;border-radius:12px;padding:12px;margin:10px 0;background:#7b58fa18}
+.quest-offer p{margin:4px 0}
+.quest-journal .quest{display:flex;gap:16px;justify-content:space-between;align-items:center;border:1px solid #b8a7fa38;border-radius:12px;padding:12px;margin:9px 0;background:#25203b}
+.quest-journal .quest.ready{border-color:#7cffe9;box-shadow:0 0 18px #56ffe322}
+.quest-journal .quest p{margin:6px 0;font-size:.9rem}
+.quest-journal .quest small{display:block}
+.quest-journal .quest button{margin-top:8px}
+.arcade-cabinet{display:grid;gap:12px;padding:15px;text-align:center}
+.arcade-cabinet .arcade-buttons{justify-content:center}
+.echo-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.echo-grid button,.arcade-buttons button{min-height:54px;font-size:1.5rem;background:linear-gradient(135deg,#192a51,#451571);border:1px solid #8dc7ff}
+.echo-grid .matched{color:#75ffcc;background:#163a3a}
+.signal-code,.dice-display{display:flex;justify-content:center;gap:10px;font-size:2.5rem;color:#aefcff;min-height:65px}
+.astral-wheel{width:140px;height:140px;border:4px solid #bfa0ff;border-radius:50%;background:conic-gradient(#2cb9bc 0 25%,#ff52a5 25% 50%,#7554ec 50% 75%,#2859a0 75%);display:grid;grid-template-columns:1fr 1fr;place-items:center;margin:8px auto;transition:transform .9s cubic-bezier(.2,.7,.1,1);box-shadow:0 0 30px #a26aff88;font-size:2rem}
+@media(max-width:600px){.dialogue-overlay .modal{max-height:53vh}.quest-journal .quest{display:block}.folio nav{flex-wrap:wrap}}
+@media(prefers-reduced-motion:reduce){.astral-wheel{transition:none}}
+.elsewhere .dialogue-overlay .modal{max-height:48vh}
+.astral-stage{position:relative;padding-top:12px}
+.astral-pointer{position:absolute;top:0;left:50%;transform:translateX(-50%);z-index:2;font-size:27px;color:#fff;text-shadow:0 0 10px #d8afff;line-height:1}
+@media(max-width:600px){.elsewhere .dialogue-overlay .modal{max-height:53vh}}

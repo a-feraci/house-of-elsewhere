@@ -19,11 +19,11 @@ export const prizes={
 } as const
 export type Find=keyof typeof items
 export type Prize=keyof typeof prizes
-export type Destination=Find|Penny|'concierge'|'terminal'|'gaming'|'reception'|'legacy'|'neon'|'quantum'|'elevator'|'counter'|'mobius'|'cipher'|'lumi'|'guest'
+export type Destination=Find|Penny|'concierge'|'terminal'|'gaming'|'reception'|'legacy'|'neon'|'quantum'|'elevator'|'counter'|'mobius'|'cipher'|'lumi'|'guest'|'echoMatch'|'signal'|'astral'|'dice'
 export const names:Record<Destination,string>={
   concierge:'Concierge',terminal:'Membership',gaming:'Gaming floor',reception:'Reception',elevator:'Prize lift',counter:'Claim prizes',
   legacy:'FateL00p.exe',neon:'Neon Circuit',quantum:'Quantum Fracture',moon:'Moon Milk',berry:'Cherry Hex',bell:'Bellhop',
-  mobius:'Möbius',cipher:'Cipher',lumi:'Lumi',guest:'Ione',
+  echoMatch:'Echo Match',signal:'Signal Lock',astral:'Astral Wheel',dice:'Binary Dice',mobius:'Möbius',cipher:'Cipher',lumi:'Lumi',guest:'Ione',
   key:'Brass key',note:'Folded receipt',echo:'Voice chip',token:'Silver token',thread:'Violet thread',tag:'Luggage tag'
 }
 export type Target={id:Destination;x:number;z:number;radius:number}
@@ -35,7 +35,7 @@ export const spots:Record<RoomId,Target[]>={
     {id:'mobius',x:-3.6,z:5.4,radius:1.9},{id:'guest',x:-6.9,z:-4.9,radius:1.6},{id:'key',x:6.8,z:8,radius:1.65},{id:'note',x:-5,z:-8,radius:1.65}],
   gaming:[
     {id:'reception',x:0,z:13.7,radius:2.35},{id:'legacy',x:0,z:-4.2,radius:2.8},
-    ...[-7,0,7].flatMap(z=>[{id:'neon' as const,x:-6.3,z,radius:2.3},{id:'quantum' as const,x:6.3,z,radius:2.3}]),
+    ...([-7,0,7].flatMap((z,i)=>[{id:(['neon','echoMatch','signal'] as const)[i],x:-6.3,z,radius:2.3},{id:(['quantum','astral','dice'] as const)[i],x:6.3,z,radius:2.3}])),
     {id:'cipher',x:-4,z:8,radius:1.8},{id:'echo',x:10,z:10,radius:1.65},{id:'token',x:-5,z:-11,radius:1.65}],
   prizes:[{id:'counter',x:0,z:-2,radius:3.5},{id:'reception',x:0,z:13.7,radius:2.35},
     {id:'lumi',x:5.1,z:.2,radius:1.9},{id:'thread',x:-8,z:0,radius:1.65},{id:'tag',x:7,z:-8,radius:1.65}]
@@ -48,7 +48,7 @@ export function nearest(room:RoomId,x:number,z:number){
   }
   return near
 }
-export const defaultLook={...settings,shape:'Curved',skin:'#d99572',hair:'#ff3c8d',style:'Twin buns',outfit:'Midnight',eyes:'#41b7bd',carry:'' as Prize|'',carryClue:'' as Find|''}
+export const defaultLook={...settings,shape:'Curved',skin:'#d99572',hair:'#ff3c8d',style:'Twin buns',outfit:'Cyberline',eyes:'#41b7bd',carry:'' as Prize|'',carryClue:'' as Find|''}
 export type Look=typeof defaultLook
 export type InventoryItem=Find|Prize
 export type Slot=InventoryItem|null
@@ -72,7 +72,7 @@ export function assignSlot(slots:Slot[],index:number,id:Slot):Slot[]{
   const next=slots.map(x=>x===id?null:x);next[index]=id;return next
 }
 export function fresh(){
-  return {look:defaultLook,found:[] as Find[],owned:[] as Prize[],visited:['reception'] as RoomId[],seen:[] as Destination[],slots:Array<Slot>(5).fill(null),tourDone:false}
+  return {look:defaultLook,found:[] as Find[],owned:[] as Prize[],visited:['reception'] as RoomId[],seen:[] as Destination[],slots:Array<Slot>(5).fill(null),tourDone:false,talked:[] as Destination[],questAccepted:[] as string[],questClaimed:[] as string[],arcadeClears:[] as string[],wardrobe:[] as string[]}
 }
 export type Progress=ReturnType<typeof fresh>
 export function readProgress(key:string):Progress{

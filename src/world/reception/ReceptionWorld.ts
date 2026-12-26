@@ -264,7 +264,8 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
       for(const side of [-1,1])box(.045,1.18,.12,accent,side*.71,1.93,.6,g)
       for(const side of [-1,1])box(.028,2.58,.04,gold,side*.746,1.53,.5,g)
       if(!featured){
-        mesh(new THREE.PlaneGeometry(1.31,1.09),x<0?cards:crystals,0,1.93,.591,g)
+        if(title==='NEON CIRCUIT'||title==='QUANTUM')mesh(new THREE.PlaneGeometry(1.31,1.09),x<0?cards:crystals,0,1.93,.591,g)
+        else sign([title==='ECHO MATCH'?'◈  ?  ◈':title==='SIGNAL LOCK'?'☾  ✦  ⚡':title==='ASTRAL WHEEL'?'◉  ✦  ◉':'⚄  ⚅'],1.31,1.09,0,1.93,.592,'#d8f7ff',g)
         const crest=mesh(new THREE.OctahedronGeometry(.25),accent,0,3.55,0,g)
         if(x<0){
           crest.visible=false
@@ -295,7 +296,7 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
       }
     }
     cabinet(0,-6.3,0,'FateL00p.exe',cyan,true)
-    for(const z of [-7,0,7]) {cabinet(-8.4,z,Math.PI/2,'NEON CIRCUIT',pink);cabinet(8.4,z,-Math.PI/2,'QUANTUM',violet)}
+    for(const [i,z] of [-7,0,7].entries()) {cabinet(-8.4,z,Math.PI/2,['NEON CIRCUIT','ECHO MATCH','SIGNAL LOCK'][i],pink);cabinet(8.4,z,-Math.PI/2,['QUANTUM','ASTRAL WHEEL','BINARY DICE'][i],violet)}
     // Physical return portal on the southern wall.
     const exit=new THREE.Group();exit.position.set(0,0,15.7);exit.rotation.y=Math.PI;scene.add(exit)
     box(5.2,5.9,.5,chrome,0,2.95,0,exit);box(4.9,5.6,.55,black,0,2.8,.05,exit)
@@ -309,6 +310,7 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
     }
   }
   // Residents have their own faces, outfits and short dialogue encounters.
+  const targets=new Map<Destination,THREE.Object3D>()
   const residentLooks:Partial<Record<Destination,Look>>={
     guest:{...defaultLook,shape:'Straight',style:'Cascade',hair:'#322d59',highlight:'#a3baff',skin:'#d3a886',outfit:'Equinox',eyes:'#c8a9ff',lipstick:26,adornment:'None'},
     cipher:{...defaultLook,shape:'Straight',style:'Crop',hair:'#dcebf4',highlight:'#947fe7',skin:'#93644d',outfit:'Circuit',eyes:'#80e6f5',lipstick:0,liner:0,lashes:4,shadow:0,blush:0,adornment:'None',shoulders:85,jaw:84},
@@ -317,13 +319,13 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   for(const spot of spots[zone]){
     const look=residentLooks[spot.id]
     if(look){
-      const npc=person(look);npc.group.position.set(spot.x,0,spot.z);scene.add(npc.group)
+      const npc=person(look);npc.group.position.set(spot.x,0,spot.z);scene.add(npc.group);targets.set(spot.id,npc.group)
       npc.group.rotation.y=spot.x<0?.3:-.35
       const label=sign([names[spot.id]],1.4,.36,spot.x,2.05,spot.z+.24,'#d8dcff')
       animations.push(t=>{npc.pose(t,false);label.quaternion.copy(camera.quaternion)})
     }
     if(spot.id==='mobius'){
-      const cat=residentCat();cat.group.position.set(spot.x,0,spot.z);cat.group.scale.setScalar(.82);scene.add(cat.group)
+      const cat=residentCat();cat.group.position.set(spot.x,0,spot.z);cat.group.scale.setScalar(.82);scene.add(cat.group);targets.set(spot.id,cat.group)
       const label=sign(['MÖBIUS'],1.2,.32,spot.x,.88,spot.z+.18,'#c9b9ff')
       animations.push(t=>{cat.pose(t);label.quaternion.copy(camera.quaternion)})
     }
@@ -361,7 +363,7 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   const keys=new Set<string>()
   const allowed=walkable(zone)
   function emit(){onState({nearby,locked})}
-  const interact=()=>{if(nearby){if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();keys.clear();onInteract(nearby)}}
+  const interact=()=>{if(nearby){if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();keys.clear();const target=nearby==='concierge'?guide?.group:targets.get(nearby);if(target){const focus=target.position.clone().add(new THREE.Vector3(0,nearby==='mobius'?.5:1.3*target.scale.y,0));const dir=pos.clone().sub(target.position);dir.y=0;if(dir.length()<.5)dir.set(0,0,1);dir.normalize();target.rotation.y=Math.atan2(dir.x,dir.z);camera.position.copy(focus).addScaledVector(dir,nearby==='mobius'?2:2.7).add(new THREE.Vector3(0,.4,0));camera.lookAt(focus);avatar.visible=false;renderer.render(scene,camera)}onInteract(nearby)}}
   const keydown=(e:KeyboardEvent)=>{
     if(document.querySelector('[aria-modal="true"]')||(e.target as HTMLElement)?.closest?.('input,textarea,select,[role="dialog"]'))return
     const k=e.key.toLowerCase(); if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','e','shift'].includes(k)){e.preventDefault();keys.add(k)}
@@ -409,7 +411,7 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   }
 
   function tick(now:number){
-    if(host.closest("[inert]")&&rendered){keys.clear();last=now;frame=requestAnimationFrame(tick);return}
+    if(host.closest("[inert]")&&rendered){keys.clear();last=now;if(document.querySelector(".dialogue-overlay")&&!reduced){animations.forEach(animate=>animate(now));renderer.render(scene,camera)}frame=requestAnimationFrame(tick);return}
     const dt=Math.min((now-last)/1000,.04);last=now
     const look=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw))
     const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw))

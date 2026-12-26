@@ -1,4 +1,6 @@
-// Short mechanical effects and filtered room air. No samples or music.
+// Short mechanical effects and filtered room air. Optional original soundtrack asset.
+const tracks=import.meta.glob('../assets/music/*.{wav,mp3,m4a}',{eager:true,query:'?url',import:'default'}) as Record<string,string>
+let music:HTMLAudioElement|undefined
 let ctx:AudioContext|undefined
 let noise:AudioBuffer
 let master:GainNode
@@ -23,13 +25,15 @@ export function soundOn(on:boolean){
     air.start()
   }
   enabled=on
+  if(on&&!music&&Object.values(tracks)[0]){music=new Audio(Object.values(tracks)[0]);music.loop=true;music.volume=.23}
+  if(music){if(on)void music.play().catch(()=>{});else music.pause()}
   if(ctx){
     if(on)void ctx.resume()
     master.gain.setTargetAtTime(on ? .48 : 0,ctx.currentTime,.025)
   }
   return enabled
 }
-export function fx(kind:'spin'|'deal'|'tap'|'win'|'break',delay=0){
+export function fx(kind:'spin'|'deal'|'tap'|'win'|'break'|'voice'|'ui',delay=0){
   if(!ctx||!enabled)return
   const audio=ctx
   const pulse=(time:number,hz:number,duration:number,volume:number)=>{
@@ -53,6 +57,8 @@ export function fx(kind:'spin'|'deal'|'tap'|'win'|'break',delay=0){
   }else if(kind==='win'){
     for(let i=0;i<8;i++)pulse(i*.037,2600+Math.random()*2600,.36,.52)
   }else if(kind==='break')pulse(0,190,.65,1)
+  else if(kind==='voice')pulse(0,1200+Math.random()*800,.045,.12)
+  else if(kind==='ui')pulse(0,2100,.04,.16)
   else pulse(0,1750,.09,.55)
 }
 

@@ -12,9 +12,14 @@ import type { Destination, RoomId, View, WorldController, WorldState } from './w
 
 import { items, names, rooms, readProgress, addSlot, prizes, type Progress, type Find, type Prize } from './house/places'
 import Hotbar from './house/Hotbar'
+import Studio from './house/Studio'
+import DialogueBox from './house/DialogueBox'
+import ArcadeCabinet from './games/ArcadeCabinet'
+import {arcadeNames,type ArcadeId} from './games/arcadeRules'
+import {offered,questStatus,type Quest} from './house/quests'
 import {tourStops,advanceTour,dialogue,type ControlMode} from './house/tour'
 import './house/arrival.css'
-import Menu,{ Rewards } from './house/Menu'
+import Menu,{ Rewards, WardrobeShop } from './house/Menu'
 import { fx } from './games/Sound'
 import type { Membership } from './auth/useMembership'
 
@@ -42,7 +47,7 @@ function House({membership}:{membership:Membership}){
   const controller = useRef<WorldController | null>(null)
   const [state,setState] = useState<WorldState>({nearby:null,locked:false})
   const [view,setView] = useState<View>(()=>preference('house.view')==='first'?'first':'third')
-  const [dialog,setDialog] = useState<Destination | 'wallet' | null>(null)
+  const [dialog,setDialog] = useState<Destination | 'wallet' | 'style' | null>(null)
   const [failure,setFailure] = useState(false)
   const [audible,setAudible]=useState(()=>preference('house.sound')!=='off')
   const [position,locate]=useState({x:0,z:10.8})
@@ -57,9 +62,15 @@ function House({membership}:{membership:Membership}){
     return ()=>{window.removeEventListener('pointerdown',start);window.removeEventListener('keydown',start)}
   },[audible])
   const soundButton=<button className="hud-button sound" aria-label="Sound effects" aria-pressed={audible} onClick={()=>setAudible(soundOn(!audible))}>{audible?'Sound on':'Sound off'}</button>
-  useEffect(()=>()=>{soundOn(false)},[])
+  useEffect(()=>{
+    const click=(e:MouseEvent)=>{if((e.target as HTMLElement)?.closest('button,select,input'))fx('ui')}
+    document.addEventListener('click',click);return ()=>{document.removeEventListener('click',click);soundOn(false)}
+  },[])
   const [help,setHelp] = useState(()=>!membership.recovery)
   const [entered,enter]=useState(false)
+  const [pendingTour,setPendingTour]=useState<ControlMode|null>(null)
+  const claimLock=useRef(new Set<string>())
+  const claimQuest=(q:Quest)=>{if(questStatus(q,data)!=='Ready'||claimLock.current.has(q.id))return;claimLock.current.add(q.id);save(prev=>({...prev,questClaimed:[...prev.questClaimed,q.id]}));setPractice(prev=>{const next={...prev,credits:prev.credits+q.reward};persist(next);return next});fx('win')}
   const [tour,setTour]=useState<{mode:ControlMode;step:number}|null>(null)
   const tourRef=useRef(tour)
   const stop=tour?tourStops[tour.step]:null
@@ -85,6 +96,7 @@ function House({membership}:{membership:Membership}){
           save(prev=>prev.found.includes(found)?prev:{...prev,found:[...prev.found,found],slots:addSlot(prev.slots,found)})
           fx('win')
         }else fx('tap')
+        if(id in dialogue)save(prev=>prev.talked.includes(id)?prev:{...prev,talked:[...prev.talked,id]})
         if(id!=='gaming')visitStop(id,room)
         setDialog(id)
       },room)
@@ -117,7 +129,9 @@ function House({membership}:{membership:Membership}){
   },[dialog,membership.recovery])
   const openMembership=()=>{if(document.pointerLockElement)document.exitPointerLock();setDialog('terminal');setHelp(false)}
   const travel=(next:RoomId)=>{if(next==='gaming')visitStop('gaming',room);if(document.activeElement instanceof HTMLButtonElement)document.activeElement.blur();if(document.pointerLockElement)document.exitPointerLock();setState({nearby:null,locked:false});setFailure(false);setDialog(null);setHelp(false);setRoom(next);if(!data.visited.includes(next))update({visited:[...data.visited,next]})}
-  const startTour=(mode:ControlMode)=>{
+  const startTour=(mode:ControlMode)=>{setPendingTour(mode);setHelp(false);setDialog('style')}
+  const beginTour=(mode:ControlMode)=>{
+    setPendingTour(null)
     if(document.pointerLockElement)document.exitPointerLock()
     setOrientation({mode,step:0});setHelp(false);setDialog(null);enter(true)
     if(room!=='reception'){setState({nearby:null,locked:false});setFailure(false);setRoom('reception')}else controller.current?.reset()
@@ -144,11 +158,13 @@ function House({membership}:{membership:Membership}){
     window.addEventListener('keydown',key);return ()=>window.removeEventListener('keydown',key)
   },[dialog,help,membership.recovery,activateSlot])
   const speaker=dialog&&dialog in dialogue?dialogue[dialog as keyof typeof dialogue]:null
+  const quest=speaker?offered(dialog as Destination):undefined
+  const arcade=dialog&&dialog in arcadeNames?dialog as ArcadeId:null
   const openWallet=()=>{if(document.pointerLockElement)document.exitPointerLock();setDialog('wallet');setHelp(false)}
   const game=dialog==='legacy'||dialog==='neon'||dialog==='quantum'||dialog==='moon'||dialog==='berry'||dialog==='bell'?dialog:null
   const relic=dialog&&dialog in items?items[dialog as Find]:null
   const next=dialog==='elevator'?'prizes':dialog==='gaming'||dialog==='reception'?dialog:null
-  const title=dialog&&dialog!=='wallet'?names[dialog]:'House menu'
+  const title=dialog==='style'?'Character creation':dialog&&dialog!=='wallet'?names[dialog]:'House menu'
   const toggleView=()=>setView(v=>v==='first'?'third':'first')
   const walletOpen=dialog==='wallet'&&!membership.recovery
   const terminalOpen=dialog==='terminal'||membership.recovery
@@ -170,7 +186,7 @@ function House({membership}:{membership:Membership}){
       </header>
       <div className="location"><span className="location-marker"/> {rooms[room].toUpperCase()} <span className="location-sub">FATE//SYSTEM</span></div>
       <button className="hud-button room-nav menu-open" onClick={toggleHelp}>M · Menu</button>
-      <div className="room-nav trail">{room==='reception'?'Penny slots ← · Lifts ahead':room==='gaming'?'Poker ← · Reels ↑ · Vault →':'Prize counter ↑'}</div>
+      <div className="room-nav trail">{room==='reception'?'Penny slots ← · Lifts ahead':room==='gaming'?'Arcade ← · FateL00p ↑ · Arcade →':'Prize counter ↑'}</div>
       {state.locked&&!dialog&&!help&&!membership.recovery&&<div className="crosshair" aria-hidden="true"/>}
       {failure&&<section className="fallback"><h2>3D room unavailable</h2><p>Enable WebGL to explore the House. Your account and wallet are still available.</p><button className="primary" onClick={()=>location.reload()}>Retry</button></section>}
       {!failure&&stop&&<aside className="tour-card" aria-live="polite">
@@ -193,18 +209,18 @@ function House({membership}:{membership:Membership}){
         <button className="hud-button reset" onClick={()=>controller.current?.reset()}>Reset position</button>
       </footer>}
       </div>
-      {(dialog||help||membership.recovery)&&<div className="overlay" onClick={()=>{setDialog(null);setHelp(false)}}>
-        <section className={terminalOpen?'modal membership-modal':walletOpen?'modal wallet-modal':game?'modal game-modal':help||dialog==='counter'?'modal book':'modal'} role="dialog" aria-modal="true" aria-label={terminalOpen?'Membership terminal':walletOpen?'Credit wallet':title} onClick={e=>e.stopPropagation()}>
-          <div className="modal-top"><span>{terminalOpen?'MEMBERSHIP TERMINAL':walletOpen?'PLAYER WALLET':game?'FATE//SYSTEM':title}</span>{game&&soundButton}{!membership.recovery&&<button autoFocus className="close" onClick={()=>{setDialog(null);setHelp(false)}} aria-label="Close">×</button>}</div>
-          {terminalOpen?<MembershipTerminal membership={membership} onClose={()=>{setDialog(null);setHelp(false)}}/>:walletOpen?<WalletPanel wallet={wallet} member={Boolean(membership.profile)} onMembership={openMembership}/>:game?<WalletCabinet key={membership.profile?.id??'guest'} member={!!membership.profile} wallet={wallet} signIn={openMembership} practice={practice} savePractice={next=>{setPractice(next);persist(next)}} game={game}/>:help?<>
+      {(dialog||help||membership.recovery)&&<div className={'overlay'+(speaker?' dialogue-overlay':'')} onClick={()=>{setDialog(null);setHelp(false)}}>
+        <section className={terminalOpen?'modal membership-modal':walletOpen?'modal wallet-modal':game||arcade?'modal game-modal':help||dialog==='style'||dialog==='counter'?'modal book':'modal'} role="dialog" aria-modal="true" aria-label={terminalOpen?'Membership terminal':walletOpen?'Credit wallet':title} onClick={e=>e.stopPropagation()}>
+          <div className="modal-top"><span>{terminalOpen?'MEMBERSHIP TERMINAL':walletOpen?'PLAYER WALLET':game||arcade?'FATE//SYSTEM':title}</span>{(game||arcade)&&soundButton}{!membership.recovery&&<button autoFocus className="close" onClick={()=>{setDialog(null);setHelp(false)}} aria-label="Close">×</button>}</div>
+          {terminalOpen?<MembershipTerminal membership={membership} onClose={()=>{setDialog(null);setHelp(false)}}/>:walletOpen?<WalletPanel wallet={wallet} member={Boolean(membership.profile)} onMembership={openMembership}/>:arcade?<ArcadeCabinet key={arcade} id={arcade} onClear={()=>save(prev=>prev.arcadeClears.includes(arcade)?prev:{...prev,arcadeClears:[...prev.arcadeClears,arcade]})}/>:dialog==='style'?<><h2>Before we begin...</h2><p>Vesper: “The House remembers your face. But it can wait while you make it yours.” Save your look before starting.</p><Studio look={data.look} save={look=>update({look})}/><button className="primary" onClick={()=>beginTour(pendingTour??'desktop')}>Begin orientation</button></>:game?<WalletCabinet key={membership.profile?.id??'guest'} member={!!membership.profile} wallet={wallet} signIn={openMembership} practice={practice} savePractice={next=>{setPractice(next);persist(next)}} game={game}/>:help?<>
             {storageError&&<p role="alert">Saving is unavailable. Changes last until you reload.</p>}
             {!data.tourDone&&!entered&&<div className="tour-start"><h3>Welcome back, stranger.</h3><p>Let Vesper show you the House.</p><div className="tour-options"><button onClick={()=>startTour('desktop')}>Desktop tour</button><button onClick={()=>startTour('mobile')}>Mobile tour</button></div></div>}
-            <Menu data={data} update={update} room={room} position={position} sound={soundButton} view={view} toggleView={toggleView} onTour={startTour}/>
+            <Menu data={data} update={update} room={room} position={position} sound={soundButton} view={view} toggleView={toggleView} onTour={startTour} claimQuest={claimQuest}/>
             <button className="primary" onClick={()=>{fx('tap');enter(true);setHelp(false)}}>{entered?'Resume':'Enter the House'}</button>
           </>:dialog==='counter'?<>
             <h2>Lost &amp; Found</h2><p>{data.found.length} of 6 clues recovered. Claims are free and you keep your clues.</p>
-            <Rewards claim data={data} update={update}/>
-          </>:speaker?<div className="npc-dialog"><small>{speaker.role}</small><h2>{speaker.name}</h2><p>{speaker.line}</p><p className="note">{speaker.after}</p><button className="primary" onClick={()=>setDialog(null)}>Continue</button></div>:<>
+            <Rewards claim data={data} update={update}/><WardrobeShop data={data} update={update}/>
+          </>:speaker?<DialogueBox key={dialog} speaker={speaker} quest={quest} accepted={Boolean(quest&&data.questAccepted.includes(quest.id))} accept={()=>{if(quest)save(prev=>prev.questAccepted.includes(quest.id)?prev:{...prev,questAccepted:[...prev.questAccepted,quest.id]})}} close={()=>setDialog(null)}/>:<>
             <h2>{relic?relic[0]:next?rooms[next]:'Welcome back, '+(membership.profile?.username??'stranger')+'.'}</h2>
             <p>{relic?relic[1]:next==='gaming'?'Walk up to a machine and press E. You can also tap its name when it appears.':next==='prizes'?'Ride the lift to trade stories for souvenirs.':next?'Return to the lobby and penny arcade.':'“I’m Vesper. I keep the night register. You left six things behind last time. Start by the sofas.”'}</p>
             {relic&&<p className="note">Filed in Inventory · {data.found.length} / 6 recovered</p>}

@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import Studio from './Studio'
+import Journal from './Journal'
+import type {Quest} from './quests'
 import { items, names, prizes, rooms, spots, addSlot, assignSlot, inventoryName } from './places'
-import type { Prize, Progress, RoomId, Slot } from './places'
+import type { Look, Prize, Progress, RoomId, Slot } from './places'
 
 import './house.css'
 
@@ -16,6 +18,19 @@ export function Rewards({data,update,claim=false}:Save&{claim?:boolean}){
       <button disabled={data.found.length<need} onClick={()=>update({owned:[...data.owned,id],slots:addSlot(data.slots,id),look:{...data.look,carry:id,carryClue:''}})}>{data.found.length>=need?'Claim & carry':need+' finds needed'}</button>}
     </article>
   })}</div>
+}
+const cosmetics: {id:string;name:string;description:string;need:number;look:Partial<Look>}[]=[
+ {id:'chrome',name:'Chromatic Visor',description:'An iridescent translucent face shield.',need:1,look:{accessory:'Chrome visor'}},
+ {id:'platforms',name:'Chrome Platforms',description:'Chunky boots with luminous soles.',need:2,look:{shoes:'Chrome platforms'}},
+ {id:'kitten',name:'Kitty Firmware',description:'A pair of luminous cat ears, approved by Möbius.',need:3,look:{accessory:'Kitty ears',trim:'#ff9cd7'}},
+ {id:'halo',name:'Midnight Halo',description:'A little piece of the sky, calibrated to your outfit.',need:4,look:{accessory:'Halo',trim:'#a7b6ff'}},
+ {id:'prism',name:'Prism Runner',description:'A neon-purple techwear suit.',need:5,look:{outfit:'Prism',fabricColor:'',trim:'#80f8ff'}}
+]
+export function WardrobeShop({data,update}:Save){
+ return <><h3>Cosmetic collection</h3><div className="souvenirs">{cosmetics.map(c=>{
+  const owned=data.wardrobe.includes(c.id),available=data.found.length>=c.need
+  return <article key={c.id}><strong>{c.name}</strong><p>{c.description}</p><button disabled={!available&&!owned} onClick={()=>update({wardrobe:owned?data.wardrobe:[...data.wardrobe,c.id],look:{...data.look,...c.look}})}>{owned?'Equip':available?'Claim & equip':c.need+' finds needed'}</button></article>
+ })}</div></>
 }
 export function Chart({room,data,position,guide=false}:{room:RoomId;data:Progress;position?:{x:number;z:number};guide?:boolean}){
   const known=spots[room].filter(t=>t.id in items?data.found.includes(t.id as keyof typeof items):guide||data.seen.includes(t.id))
@@ -42,9 +57,9 @@ export function Chart({room,data,position,guide=false}:{room:RoomId;data:Progres
     <div>{position&&<b>● You</b>}{!ids.length&&<p>Locations appear as you approach them.</p>}{ids.map((id,i)=><div key={id}>{i+1} · {names[id]}</div>)}</div>
   </div>
 }
-const pages=['Map','Inventory','Style','Settings']
-export default function Menu({room,data,update,position,sound,view,toggleView,onTour}:Save&{
- room:RoomId;position:{x:number;z:number};sound:React.ReactNode;view:string;toggleView:()=>void;onTour:(mode:'desktop'|'mobile')=>void
+const pages=['Map','Quests','Inventory','Style','Settings']
+export default function Menu({room,data,update,position,sound,view,toggleView,onTour,claimQuest}:Save&{
+ room:RoomId;position:{x:number;z:number};sound:React.ReactNode;view:string;toggleView:()=>void;onTour:(mode:'desktop'|'mobile')=>void;claimQuest:(q:Quest)=>void
 }){
   const [tab,page]=useState('Map')
   const [floor,show]=useState(room)
@@ -54,13 +69,13 @@ export default function Menu({room,data,update,position,sound,view,toggleView,on
       <h2>{rooms[floor]}</h2>
       <div className="floors">{(Object.keys(rooms) as RoomId[]).map(id=><button disabled={!data.visited.includes(id)} key={id} aria-pressed={floor===id} onClick={()=>show(id)}>{data.visited.includes(id)?rooms[id]:'? ? ?'}</button>)}</div>
       <Chart room={floor} data={data} position={floor===room?position:undefined}/>
-      <p>Move with WASD or the arrows. Press E or tap the prompt to interact. {floor==='reception'?'Find the penny machines on the left. The far doors lead to games on the left and prizes on the right.':floor==='gaming'?'Poker is on the left, reels ahead and crystals on the right. Return behind you.':'Go straight to the counter. The return lift is behind you.'}</p>
-    </>:tab==='Inventory'?<>
+      <p>Move with WASD or the arrows. Press E or tap the prompt to interact. {floor==='reception'?'Find the penny machines on the left. The far doors lead to games on the left and prizes on the right.':floor==='gaming'?'Six unique arcade cabinets flank the central FateL00p machine. Return behind you.':'Go straight to the counter. The return lift is behind you.'}</p>
+    </>:tab==='Quests'?<Journal data={data} claim={claimQuest}/>:tab==='Inventory'?<>
       <h2>Things that followed you</h2><strong>{data.found.length} / 6 clues · {data.owned.length} / 4 prizes</strong>
       <div className="slot-editor">{data.slots.map((id,i)=><label key={i}>Slot {i+1}<select aria-label={'Assign slot '+(i+1)} value={id??''} onChange={e=>update({slots:assignSlot(data.slots,i,(e.target.value||null) as Slot)})}>
         <option value="">Empty</option>{[...data.found,...data.owned].map(v=><option key={v} value={v}>{inventoryName(v)}</option>)}
       </select></label>)}</div>
-      <Rewards data={data} update={update}/>
+      <Rewards data={data} update={update}/><WardrobeShop data={data} update={update}/>
       {data.found.map(id=><details key={id}><summary>{items[id][0]}</summary><p>{items[id][1]}</p></details>)}
       <p>Look for gold sparks near the floor. Take your finds to Lost & Found via the right lift in reception.</p>
     </>:tab==='Style'?<Studio look={data.look} save={look=>update({look})}/>:<>
