@@ -2,6 +2,8 @@ import * as THREE from 'three'
 import { display, polishedFloor, pendant } from './finish'
 import { brand } from '../../components/brand'
 import { Reflector } from 'three/addons/objects/Reflector.js'
+import type {ImportedAvatar} from '../../avatar/vrmAvatar'
+import {DEFAULT_ORBIT,clamp,headingFromMovement,frontHeading,orbitOffset,orbitRoomFraction,mirrorResolution} from './cameraOrbit'
 import { fx } from '../../games/Sound'
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
 
@@ -16,8 +18,11 @@ export interface WorldController {
   position(): {x:number;z:number}
   dress(look:Look):void
   setFound(found:Find[]):void
+  setImported(file:Blob|null,report:(status:string)=>void):void
   setGuide(stop:Stop|null):void
   reset(): void
+  recenterCamera():void
+  frontCamera():void
   setView(view: View): void
   setMovement(key: string, pressed: boolean): void
   interact(): void
@@ -368,11 +373,12 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
     mesh(new THREE.OctahedronGeometry(.05),champagne,0,.36,0,relic)
     animations.push(t=>{relic.rotation.y=t*.001;relic.position.y=.46+.05*Math.sin(t*.003)})
   }
-  let model=person(defaultLook)
+  let model=person(defaultLook),imported:ImportedAvatar|null=null,importRevision=0,disposed=false
   const avatar=new THREE.Group();scene.add(avatar);avatar.add(model.group);avatar.visible=false
   const pos=new THREE.Vector3(0,0,10.8)
   // One live reflection per room; render the normally hidden first-person avatar only in the reflection.
-  const mirror=new Reflector(new THREE.PlaneGeometry(3.0,3.0),{textureWidth:512,textureHeight:512,multisample:0,color:0xc3d7ed,clipBias:.003})
+  const compactMirror=window.matchMedia('(max-width: 760px), (pointer: coarse)').matches
+  const mirror=new Reflector(new THREE.PlaneGeometry(3.0,3.0),{textureWidth:1024,textureHeight:1024,multisample:compactMirror?0:Math.min(2,renderer.capabilities.maxSamples),color:0xc3d7ed,clipBias:.003})
   mirror.position.set(-13.65,1.68,11.7);mirror.rotation.y=Math.PI/2;scene.add(mirror)
   box(.14,3.25,3.25,chrome,-13.78,1.68,11.7)
   for(const z of [10.07,13.33])box(.12,3.4,.075,cyan,-13.54,1.68,z)
@@ -384,14 +390,23 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
     try{reflect(r,sc,c,g,m,group)}finally{avatar.visible=visible;floor.visible=floorVisible;if(handItem)handItem.visible=handVisible??true}
   }
 
-  let yaw=0,pitch=-.035,view:View='first',locked=false,nearby:Destination|null=null
+  let yaw=0,pitch=-.035,facing=0,orbitElevation=DEFAULT_ORBIT.elevation,orbitDistance=DEFAULT_ORBIT.distance,view:View='first',locked=false,nearby:Destination|null=null
   const keys=new Set<string>()
   const allowed=walkable(zone)
   function emit(){onState({nearby,locked})}
+  function recenterCamera(){yaw=facing;pitch=-.035;orbitElevation=DEFAULT_ORBIT.elevation;orbitDistance=DEFAULT_ORBIT.distance}
+  function frontCamera(){if(view==='third'){yaw=frontHeading(facing);orbitElevation=.12;orbitDistance=3.0}}
+  function turnCamera(dx:number,dy:number,rate:number){
+    yaw-=dx*rate
+    if(view==='first'){pitch=clamp(pitch-dy*rate,-.9,.8);facing=yaw}
+    else orbitElevation=clamp(orbitElevation-dy*rate,-.12,1.05)
+  }
   const interact=()=>{if(nearby){if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();keys.clear();const target=nearby==='concierge'?guide?.group:targets.get(nearby);if(target){const focus=target.position.clone().add(new THREE.Vector3(0,nearby==='mobius'?.5:1.3*target.scale.y,0));const dir=pos.clone().sub(target.position);dir.y=0;if(dir.length()<.5)dir.set(0,0,1);dir.normalize();const side=new THREE.Vector3(dir.z,0,-dir.x);target.rotation.y=Math.atan2(dir.x,dir.z);avatar.position.copy(target.position).addScaledVector(side,nearby==='mobius'?.85:1.0).addScaledVector(dir,.35);avatar.position.y=0;avatar.rotation.y=Math.atan2(dir.x-side.x*.45,dir.z-side.z*.45);avatar.visible=true;focus.addScaledVector(side,.38);focus.y=nearby==='mobius'?1.02:Math.max(1.2,focus.y);camera.position.copy(focus).addScaledVector(dir,3.35).add(new THREE.Vector3(0,.36,0));camera.lookAt(focus);renderer.render(scene,camera)}onInteract(nearby)}}
   const keydown=(e:KeyboardEvent)=>{
     if(document.querySelector('[aria-modal="true"]')||(e.target as HTMLElement)?.closest?.('input,textarea,select,[role="dialog"]'))return
-    const k=e.key.toLowerCase(); if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','e','shift'].includes(k)){e.preventDefault();keys.add(k)}
+    if(e.ctrlKey||e.metaKey||e.altKey)return
+    const k=e.key.toLowerCase(); if(view==='third'&&(k==='c'||k==='f')&&!e.repeat){e.preventDefault();if(k==='c')recenterCamera();else frontCamera();return}
+    if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright','e','shift'].includes(k)){e.preventDefault();keys.add(k)}
     if(k==='e'&&!e.repeat)interact()
   }
   const keyup=(e:KeyboardEvent)=>keys.delete(e.key.toLowerCase())
@@ -405,18 +420,24 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
     drag=true;dragDistance=0;lastX=e.clientX;lastY=e.clientY
   }
   const pointerMove=(e:PointerEvent)=>{
-    if(locked){yaw-=e.movementX*.0025;pitch=Math.max(-.9,Math.min(.8,pitch-e.movementY*.0025))}
-    else if(drag){const dx=e.clientX-lastX,dy=e.clientY-lastY;dragDistance+=Math.abs(dx)+Math.abs(dy);yaw-=dx*.004;pitch=Math.max(-.9,Math.min(.8,pitch-dy*.004));lastX=e.clientX;lastY=e.clientY}
+    if(locked){turnCamera(e.movementX,e.movementY,.0025)}
+    else if(drag){const dx=e.clientX-lastX,dy=e.clientY-lastY;dragDistance+=Math.abs(dx)+Math.abs(dy);turnCamera(dx,dy,.004);lastX=e.clientX;lastY=e.clientY}
   }
   const pointerUp=(e:PointerEvent)=>{drag=false;if(e.pointerType==='mouse'&&dragDistance<5&&!locked){try{const result=renderer.domElement.requestPointerLock();if(result)void result.catch(()=>{})}catch{/* drag mode remains available */}}}
   const pointerCancel=()=>{drag=false}
+  const wheel=(e:WheelEvent)=>{if(view==='third'){e.preventDefault();const units=e.deltaMode===1?16:e.deltaMode===2?host.clientHeight:1;orbitDistance=clamp(orbitDistance+e.deltaY*units*.002,2.0,5.8)}}
+  renderer.domElement.addEventListener('wheel',wheel,{passive:false})
   renderer.domElement.addEventListener('pointerdown',pointerDown)
   renderer.domElement.addEventListener('pointermove',pointerMove)
   renderer.domElement.addEventListener('pointerup',pointerUp)
   renderer.domElement.addEventListener('pointercancel',pointerCancel)
   document.addEventListener('pointerlockchange',lockChange)
   window.addEventListener('keydown',keydown);window.addEventListener('keyup',keyup);window.addEventListener('blur',blur)
-  const resize=()=>{const w=host.clientWidth,h=host.clientHeight||1;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}
+  const resize=()=>{const w=host.clientWidth,h=host.clientHeight||1;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()
+    const pixels=renderer.getDrawingBufferSize(new THREE.Vector2())
+    const target=mirrorResolution(pixels.x,pixels.y,compactMirror,renderer.capabilities.maxTextureSize)
+    const rt=mirror.getRenderTarget();if(rt.width!==target.width||rt.height!==target.height)rt.setSize(target.width,target.height)
+  }
   const observer=new ResizeObserver(resize);observer.observe(host);resize()
   let frame=0,last=performance.now()
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches
@@ -436,7 +457,7 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   }
 
   function tick(now:number){
-    if(host.closest("[inert]")&&rendered){keys.clear();last=now;if(document.querySelector(".dialogue-overlay")&&!reduced){animations.forEach(animate=>animate(now));renderer.render(scene,camera)}frame=requestAnimationFrame(tick);return}
+    if(host.closest("[inert]")&&rendered){keys.clear();last=now;if(document.querySelector(".dialogue-overlay")&&!reduced){animations.forEach(animate=>animate(now));imported?.pose(now,false);renderer.render(scene,camera)}frame=requestAnimationFrame(tick);return}
     const dt=Math.min((now-last)/1000,.04);last=now
     const look=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw))
     const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw))
@@ -445,13 +466,23 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
     if(keys.has('s')||keys.has('arrowdown'))dir.sub(look)
     if(keys.has('a')||keys.has('arrowleft'))dir.sub(right)
     if(keys.has('d')||keys.has('arrowright'))dir.add(right)
-    if(dir.lengthSq()){dir.normalize().multiplyScalar(dt*(keys.has('shift')?5.8:3.4));if(allowed(pos.x+dir.x,pos.z))pos.x+=dir.x;if(allowed(pos.x,pos.z+dir.z))pos.z+=dir.z}
-    avatar.position.copy(pos);avatar.rotation.y=yaw+Math.PI
-    if(!reduced)model.pose(now,dir.lengthSq()>0)
+    if(dir.lengthSq()){
+      if(view==='third')facing=headingFromMovement(dir.x,dir.z,facing)
+      dir.normalize().multiplyScalar(dt*(keys.has('shift')?5.8:3.4));if(allowed(pos.x+dir.x,pos.z))pos.x+=dir.x;if(allowed(pos.x,pos.z+dir.z))pos.z+=dir.z
+    }
+    if(view==='first')facing=yaw
+    avatar.position.copy(pos);avatar.rotation.y=facing+Math.PI
+    if(!reduced){if(imported)imported.pose(now,dir.lengthSq()>0);else model.pose(now,dir.lengthSq()>0)}
     avatar.visible=view==='third'
     const ray=new THREE.Vector3(look.x*Math.cos(pitch),Math.sin(pitch),look.z*Math.cos(pitch))
     if(view==='first'){camera.position.copy(pos).add(new THREE.Vector3(0,1.72,0));camera.lookAt(camera.position.clone().add(ray))}
-    else {camera.position.copy(pos).addScaledVector(look,-3.1).add(new THREE.Vector3(0,2.65,0));camera.position.x=THREE.MathUtils.clamp(camera.position.x,-13.9,13.9);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-15.5,15.5);camera.lookAt(pos.clone().addScaledVector(ray,2).add(new THREE.Vector3(0,1.1,0)))}
+    else {
+      const target=pos.clone().add(new THREE.Vector3(0,1.03,0))
+      const offset=orbitOffset(yaw,orbitElevation,orbitDistance)
+      const distance=orbitRoomFraction(pos.x,pos.z,offset.x,offset.z)
+      camera.position.copy(target).add(new THREE.Vector3(offset.x,offset.y,offset.z).multiplyScalar(distance))
+      camera.lookAt(target)
+    }
     const n=nearest(zone,pos.x,pos.z,collected)
     if(n!==nearby){nearby=n;if(n&&['legacy','neon','quantum','echoMatch','signal','astral','dice','moon','berry','bell'].includes(n))fx('ui');emit()}
     if(guideActive&&guide){
@@ -472,16 +503,27 @@ export function createReception(host: HTMLElement, onState: (s: WorldState) => v
   return {
     position(){return {x:pos.x,z:pos.z}},
     dress(look){
-      release(model.group);model=person(look);avatar.add(model.group)
+      release(model.group);model=person(look);model.group.visible=!imported;avatar.add(model.group)
       if(handItem){release(handItem);handItem=null}
       if(look.carry||look.carryClue){handItem=look.carry?toy(look.carry):clueProp(look.carryClue as Find);handItem.position.set(.37,-.30,-.82);handItem.scale.setScalar(.42);handItem.rotation.y=-.3;camera.add(handItem)}
     },
+    setImported(file,report){
+      const revision=++importRevision
+      imported?.dispose();imported=null;model.group.visible=true
+      if(!file){report('Original avatar active');return}
+      report('Loading imported avatar…')
+      void import('../../avatar/vrmAvatar').then(({loadVrm})=>loadVrm(file)).then(next=>{
+        if(disposed||revision!==importRevision){next.dispose();return}
+        imported=next;avatar.add(next.group);model.group.visible=false;report('Imported avatar active in the House')
+      }).catch(error=>{if(!disposed&&revision===importRevision)report('Import could not load in the House · original avatar active. '+(error instanceof Error?error.message:''))})
+    },
     setFound(found){collected=[...found];for(const [id,g] of relics)g.visible=!collected.includes(id);const n=nearest(zone,pos.x,pos.z,collected);if(n!==nearby){nearby=n;emit()}},
     setGuide,
-    reset(){pos.set(0,0,10.8);yaw=0;pitch=-.035;keys.clear()},
-    setView(v){view=v},
+    reset(){pos.set(0,0,10.8);facing=0;recenterCamera();keys.clear()},
+    recenterCamera,frontCamera,
+    setView(v){if(view!==v){recenterCamera();view=v}},
     setMovement(k,pressed){if(pressed)keys.add(k);else keys.delete(k)},
     interact,
-    dispose(){cancelAnimationFrame(frame);observer.disconnect();window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('pointerlockchange',lockChange);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();floor.getRenderTarget().dispose();mirror.getRenderTarget().dispose();scene.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose();if(o instanceof THREE.Mesh||o instanceof THREE.Points){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if('map' in m&&m.map instanceof THREE.Texture)m.map.dispose();m.dispose()}}});env.dispose();renderer.dispose();renderer.domElement.remove()}
+    dispose(){disposed=true;++importRevision;imported?.dispose();imported=null;cancelAnimationFrame(frame);observer.disconnect();renderer.domElement.removeEventListener('wheel',wheel);window.removeEventListener('keydown',keydown);window.removeEventListener('keyup',keyup);window.removeEventListener('blur',blur);document.removeEventListener('pointerlockchange',lockChange);if(document.pointerLockElement===renderer.domElement)document.exitPointerLock();floor.getRenderTarget().dispose();mirror.getRenderTarget().dispose();scene.traverse(o=>{if(o instanceof THREE.InstancedMesh)o.dispose();if(o instanceof THREE.Mesh||o instanceof THREE.Points){o.geometry.dispose();const ms=Array.isArray(o.material)?o.material:[o.material];for(const m of ms){if('map' in m&&m.map instanceof THREE.Texture)m.map.dispose();m.dispose()}}});env.dispose();renderer.dispose();renderer.domElement.remove()}
   }
 }

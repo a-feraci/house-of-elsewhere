@@ -15,6 +15,8 @@ import type { Destination, RoomId, View, WorldController, WorldState } from './w
 import { items, names, rooms, otherFloors, readProgress, addSlot, prizes, type Progress, type Find, type Prize } from './house/places'
 import Hotbar from './house/Hotbar'
 import Studio from './house/Studio'
+import {useAvatar} from './avatar/useAvatar'
+import AvatarLab from './avatar/AvatarLab'
 import DialogueBox from './house/DialogueBox'
 import ArcadeCabinet from './games/ArcadeCabinet'
 import {arcadeNames,type ArcadeId} from './games/arcadeRules'
@@ -36,7 +38,10 @@ function preference(key:string){
 
 function House({membership}:{membership:Membership}){
   const [practice,setPractice]=useState(loadSession)
-  const storage='house.explorer.v1.'+(membership.session?.user.id??'guest')
+  const scope=membership.session?.user.id??'guest'
+  const storage='house.explorer.v1.'+scope
+  const avatar=useAvatar(scope)
+  const [worldAvatarStatus,setWorldAvatarStatus]=useState('Original avatar active')
   const [data,save]=useState(()=>readProgress(storage))
   const [storageError,warn]=useState(false)
   const restoreAppearance=useCallback((look:Omit<Look,'carry'|'carryClue'>)=>save(prev=>({...prev,look:{...prev.look,...look}})),[])
@@ -58,7 +63,7 @@ function House({membership}:{membership:Membership}){
   const controller = useRef<WorldController | null>(null)
   const [state,setState] = useState<WorldState>({nearby:null,locked:false})
   const [view,setView] = useState<View>(()=>preference('house.view')==='first'?'first':'third')
-  const [dialog,setDialog] = useState<Destination | 'wallet' | 'style' | null>(null)
+  const [dialog,setDialog] = useState<Destination | 'wallet' | 'style' | 'avatar' | null>(null)
   const [failure,setFailure] = useState(false)
   const [audible,setAudible]=useState(()=>preference('house.sound')!=='off')
   const [position,locate]=useState({x:0,z:10.8})
@@ -120,6 +125,9 @@ function House({membership}:{membership:Membership}){
     }
   },[room,visitStop])
   useEffect(()=>{controller.current?.setGuide(stop??null)},[stop,room])
+  useEffect(()=>{
+    controller.current?.setImported(avatar.record?.enabled?avatar.record.file:null,setWorldAvatarStatus)
+  },[avatar.record?.enabled,avatar.record?.file,room])
   useEffect(()=>{controller.current?.setFound(data.found);if(stop?.id==='key'&&data.found.includes('key'))visitStop('key','reception')},[data.found,room,stop,visitStop])
   useEffect(()=>{
     controller.current?.dress(data.look)
@@ -176,7 +184,7 @@ function House({membership}:{membership:Membership}){
   const game=dialog==='legacy'||dialog==='neon'||dialog==='quantum'||dialog==='moon'||dialog==='berry'||dialog==='bell'?dialog:null
   const relic=dialog&&dialog in items?items[dialog as Find]:null
   const next=dialog==='gaming'||dialog==='reception'?dialog:null
-  const title=dialog==='style'?'Character creation':dialog&&dialog!=='wallet'?names[dialog]:'House menu'
+  const title=dialog==='avatar'?'Avatar Lab':dialog==='style'?'Character creation':dialog&&dialog!=='wallet'?names[dialog]:'House menu'
   const toggleView=()=>setView(v=>v==='first'?'third':'first')
   const walletOpen=dialog==='wallet'&&!membership.recovery
   const terminalOpen=dialog==='terminal'||membership.recovery
@@ -213,21 +221,27 @@ function House({membership}:{membership:Membership}){
             {([{key:'w',label:'↑',cls:'up'},{key:'a',label:'←',cls:'left'},{key:'s',label:'↓',cls:'down'},{key:'d',label:'→',cls:'right'}]).map(k=>
               <button key={k.key} className={'direction '+k.cls} aria-label={'Move '+k.key} onPointerDown={e=>{e.currentTarget.setPointerCapture(e.pointerId);controller.current?.setMovement(k.key,true)}} onPointerUp={()=>controller.current?.setMovement(k.key,false)} onPointerCancel={()=>controller.current?.setMovement(k.key,false)} onLostPointerCapture={()=>controller.current?.setMovement(k.key,false)}>{k.label}</button>)}
           </div>
-          <div className="movement-copy"><b>WASD</b> Move <span>·</span> Drag to look<br/><span className="desktop-hint">Click scene for mouse look · Esc to release</span></div>
+          <div className="movement-copy"><b>WASD</b> Move <span>·</span> {view==='third'?'Drag to orbit':'Drag to look'}<br/><span className="desktop-hint">{view==='third'?'Scroll to zoom · F front · C center':'Click scene for mouse look · Esc to release'}</span></div>
         </div>
         <div className="interaction">
           {state.nearby?<button className="interact" onClick={()=>controller.current?.interact()}><kbd>{tour?.mode==='mobile'?'Tap':'E'}</kbd>{names[state.nearby]}</button>:<span className="explore-hint">Explore the {rooms[room]}</span>}
         </div>
-        <button className="hud-button reset" onClick={()=>controller.current?.reset()}>Reset position</button>
+        <div className="world-camera-tools">
+          {view==='third'&&<div className="orbit-buttons" aria-label="Third-person camera controls">
+            <button className="hud-button" title="Front view (F)" onClick={()=>controller.current?.frontCamera()}><span aria-hidden="true">◎</span> Front view</button>
+            <button className="hud-button" title="Re-center camera (C)" onClick={()=>controller.current?.recenterCamera()}><span aria-hidden="true">↻</span> Re-center</button>
+          </div>}
+          <button className="hud-button reset" onClick={()=>controller.current?.reset()}>Reset position</button>
+        </div>
       </footer>}
       </div>
       {(dialog||help||membership.recovery)&&<div className={'overlay'+(speaker?' dialogue-overlay':'')} onClick={()=>{setDialog(null);setHelp(false)}}>
-        <section className={terminalOpen?'modal membership-modal':walletOpen?'modal wallet-modal':game||arcade?'modal game-modal':help||dialog==='style'||dialog==='counter'?'modal book':'modal'} role="dialog" aria-modal="true" aria-label={terminalOpen?'Membership terminal':walletOpen?'Credit wallet':title} onClick={e=>e.stopPropagation()}>
+        <section className={terminalOpen?'modal membership-modal':walletOpen?'modal wallet-modal':game||arcade?'modal game-modal':help||dialog==='style'||dialog==='avatar'||dialog==='counter'?'modal book':'modal'} role="dialog" aria-modal="true" aria-label={terminalOpen?'Membership terminal':walletOpen?'Credit wallet':title} onClick={e=>e.stopPropagation()}>
           <div className="modal-top"><span>{terminalOpen?'MEMBERSHIP TERMINAL':walletOpen?'PLAYER WALLET':game||arcade?'FATE//SYSTEM':title}</span>{(game||arcade)&&soundButton}{!membership.recovery&&<button autoFocus className="close" onClick={()=>{setDialog(null);setHelp(false)}} aria-label="Close">×</button>}</div>
-          {terminalOpen?<MembershipTerminal membership={membership} onClose={()=>{setDialog(null);setHelp(false)}}/>:walletOpen?<WalletPanel wallet={wallet} member={Boolean(membership.profile)} onMembership={openMembership}/>:arcade?<ArcadeCabinet key={arcade} id={arcade} onClear={()=>save(prev=>prev.arcadeClears.includes(arcade)?prev:{...prev,arcadeClears:[...prev.arcadeClears,arcade]})}/>:dialog==='style'?<><h2>Before we begin...</h2><p>Vesper: “The House remembers your face. But it can wait while you make it yours.” Save your look before starting.</p><Studio look={data.look} owned={data.wardrobe} save={look=>update({look})}/><p role="status">{appearance.status}</p><button className="primary" onClick={()=>beginTour(pendingTour??'desktop')}>Begin orientation</button></>:game?<WalletCabinet key={membership.profile?.id??'guest'} member={!!membership.profile} wallet={wallet} signIn={openMembership} practice={practice} savePractice={next=>{setPractice(next);persist(next)}} game={game}/>:help?<>
+          {terminalOpen?<MembershipTerminal membership={membership} onClose={()=>{setDialog(null);setHelp(false)}}/>:walletOpen?<WalletPanel wallet={wallet} member={Boolean(membership.profile)} onMembership={openMembership}/>:arcade?<ArcadeCabinet key={arcade} id={arcade} onClear={()=>save(prev=>prev.arcadeClears.includes(arcade)?prev:{...prev,arcadeClears:[...prev.arcadeClears,arcade]})}/>:dialog==='avatar'?<><AvatarLab avatar={avatar} worldStatus={worldAvatarStatus}/><button onClick={()=>setDialog(pendingTour?'style':null)}>{pendingTour?'Back to orientation':'Return to the House'}</button></>:dialog==='style'?<><h2>Before we begin...</h2><p>Vesper: “The House remembers your face. But it can wait while you make it yours.” Save your look before starting.</p><Studio look={data.look} owned={data.wardrobe} save={look=>update({look})}/><p role="status">{appearance.status}</p><button onClick={()=>setDialog('avatar')}>Optional · Import a VRM avatar</button><button className="primary" onClick={()=>beginTour(pendingTour??'desktop')}>Begin orientation</button></>:game?<WalletCabinet key={membership.profile?.id??'guest'} member={!!membership.profile} wallet={wallet} signIn={openMembership} practice={practice} savePractice={next=>{setPractice(next);persist(next)}} game={game}/>:help?<>
             {storageError&&<p role="alert">Saving is unavailable. Changes last until you reload.</p>}
             {!data.tourDone&&!entered&&<div className="tour-start"><h3>Welcome back, stranger.</h3><p>Let Vesper show you the House.</p><div className="tour-options"><button onClick={()=>startTour('desktop')}>Desktop tour</button><button onClick={()=>startTour('mobile')}>Mobile tour</button></div></div>}
-            <Menu data={data} update={update} room={room} position={position} sound={soundButton} view={view} toggleView={toggleView} onTour={startTour} claimQuest={claimQuest} syncStatus={appearance.status}/>
+            <Menu data={data} update={update} room={room} position={position} sound={soundButton} view={view} toggleView={toggleView} onTour={startTour} claimQuest={claimQuest} syncStatus={appearance.status} avatar={avatar} worldAvatarStatus={worldAvatarStatus}/>
             <button className="primary" onClick={()=>{fx('tap');enter(true);setHelp(false)}}>{entered?'Resume':'Enter the House'}</button>
           </>:dialog==='elevator'?<><h2>House elevator</h2><p>Current floor: {rooms[room]}</p><div className="tour-options">{otherFloors(room).map(f=><button key={f} onClick={()=>travel(f)}>{rooms[f]}</button>)}</div></>:dialog==='counter'?<>
             <h2>Lost &amp; Found</h2><p>{data.found.length} of 6 clues recovered. Claims are free and you keep your clues.</p>

@@ -1,5 +1,7 @@
 import { useState,useRef,useEffect } from 'react'
 import Studio,{Mirror} from './Studio'
+import AvatarLab from '../avatar/AvatarLab'
+import type {AvatarState} from '../avatar/useAvatar'
 import Journal from './Journal'
 import type {Quest} from './quests'
 import { items, names, prizes, rooms, spots, addSlot, assignSlot, inventoryName } from './places'
@@ -68,9 +70,9 @@ export function Chart({room,data,position,guide=false}:{room:RoomId;data:Progres
     <div>{position&&<b>● You</b>}{!ids.length&&<p>Locations appear as you approach them.</p>}{ids.map((id,i)=><div key={id}>{i+1} · {names[id]}</div>)}</div>
   </div>
 }
-const pages=['Map','Quests','Inventory','Style','Settings']
-export default function Menu({room,data,update,position,sound,view,toggleView,onTour,claimQuest,syncStatus}:Save&{
- room:RoomId;position:{x:number;z:number};sound:React.ReactNode;view:string;toggleView:()=>void;onTour:(mode:'desktop'|'mobile')=>void;claimQuest:(q:Quest)=>void;syncStatus:string
+const pages=['Map','Quests','Inventory','Style','Avatar Lab','Settings']
+export default function Menu({room,data,update,position,sound,view,toggleView,onTour,claimQuest,syncStatus,avatar,worldAvatarStatus}:Save&{
+ room:RoomId;position:{x:number;z:number};sound:React.ReactNode;view:string;toggleView:()=>void;onTour:(mode:'desktop'|'mobile')=>void;claimQuest:(q:Quest)=>void;syncStatus:string;avatar:AvatarState;worldAvatarStatus:string
 }){
   const [tab,page]=useState('Map')
   const [floor,show]=useState(room)
@@ -89,9 +91,9 @@ export default function Menu({room,data,update,position,sound,view,toggleView,on
       <Rewards data={data} update={update}/><WardrobeShop data={data} update={update}/>
       {data.found.map(id=><details key={id}><summary>{items[id][0]}</summary><p>{items[id][1]}</p></details>)}
       <p>Look for gold sparks near the floor. Take your finds to Lost & Found via the House elevator.</p>
-    </>:tab==='Style'?<><Studio look={data.look} owned={data.wardrobe} save={look=>update({look})}/><p role="status">{syncStatus}</p></>:<>
+    </>:tab==='Avatar Lab'?<AvatarLab avatar={avatar} worldStatus={worldAvatarStatus}/>:tab==='Style'?<>{avatar.record?.enabled&&<p>Imported avatar active. These controls edit your original avatar, which you can restore in Avatar Lab.</p>}<Studio look={data.look} owned={data.wardrobe} save={look=>update({look})}/><p role="status">{syncStatus}</p></>:<>
       <h2>House settings</h2><div className="tour-options"><button onClick={()=>onTour('desktop')}>Desktop tutorial</button><button onClick={()=>onTour('mobile')}>Mobile tutorial</button></div>{sound} <button onClick={toggleView}>Camera · {view} person</button>
-      <p>Move with WASD, arrows or the direction pad. Drag to look. Click the room to lock the mouse. Press E or tap the nearby prompt. Esc closes a panel or frees the mouse. M opens this menu.</p>
+      <p>Move with WASD, arrows or the direction pad. In third person, drag to orbit independently, scroll to zoom, F for front view and C to re-center. In first person, drag to look. Click the room to lock the mouse. Press E or tap the nearby prompt. Esc closes a panel or frees the mouse. M opens this menu.</p>
       <p>Appearance syncs to your account when the cloud wardrobe is available. Finds, purchases and quests remain local. Wallet credits sync separately.</p>
     </>}
   </div>
