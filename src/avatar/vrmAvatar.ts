@@ -1,9 +1,10 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {VRMLoaderPlugin,VRMUtils,type VRM,type VRMHumanBoneName} from '@pixiv/three-vrm'
+import type {PhotoPose,PhotoExpression} from '../features/photo/photoSettings'
 import {inspectVrm} from './vrmFile.ts'
 export type Expression='neutral'|'happy'|'angry'|'sad'|'surprised'|'relaxed'
-export type ImportedAvatar={group:T.Group;pose:(ms:number,moving:boolean,expression?:Expression)=>void;dispose:()=>void;headY:number}
+export type ImportedAvatar={group:T.Group;pose:(ms:number,moving:boolean,expression?:PhotoExpression,photoPose?:PhotoPose)=>void;dispose:()=>void;headY:number}
 export async function loadVrm(file:Blob):Promise<ImportedAvatar>{
  const bytes=await file.arrayBuffer()
  inspectVrm(bytes)
@@ -26,12 +27,12 @@ export async function loadVrm(file:Blob):Promise<ImportedAvatar>{
   body.scale.setScalar(scale);body.position.set(-center.x*scale,-box.min.y*scale,-center.z*scale)
   const head=vrm.humanoid.getNormalizedBoneNode('head')
   const headY=head?Math.max(1.1,Math.min(1.65,head.getWorldPosition(new T.Vector3()).y)):1.5
-  let last=0,active='neutral'
+  let last=0
   const rotate=(name:VRMHumanBoneName,x:number,y:number,z:number)=>{
    const bone=vrm.humanoid.getNormalizedBoneNode(name)
    if(bone)bone.rotation.set(x,y,z)
   }
-  const pose=(ms:number,moving:boolean,expression:Expression='neutral')=>{
+  const pose=(ms:number,moving:boolean,expression:PhotoExpression='neutral',photoPose:PhotoPose='relaxed')=>{
    const dt=last?Math.min(.05,Math.max(0,(ms-last)/1000)):0;last=ms
    const wave=moving?Math.sin(ms*.010):0
    rotate('leftUpperArm',-wave*.32,0,-1.25);rotate('rightUpperArm',wave*.32,0,1.25)
@@ -40,10 +41,36 @@ export async function loadVrm(file:Blob):Promise<ImportedAvatar>{
    rotate('leftLowerLeg',Math.max(0,-wave)*.24,0,0);rotate('rightLowerLeg',Math.max(0,wave)*.24,0,0)
    rotate('head',0,moving?0:Math.sin(ms*.0014)*.055,0)
    body.position.y=-box.min.y*scale+(moving?Math.abs(wave)*.025:0)
+   // Base locomotion is always restored before applying a photo gesture.
+   rotate('leftHand',0,0,0);rotate('rightHand',0,0,0)
+   if(!moving){
+    if(photoPose==='wave'){
+     rotate('rightUpperArm',-.15,0,-.48);rotate('rightLowerArm',-.2,0,-1.45);rotate('rightHand',0,0,Math.sin(ms*.006)*.22)
+     rotate('head',0,.09,-.08)
+    }else if(photoPose==='salute'){
+     rotate('rightUpperArm',-.45,0,-.35);rotate('rightLowerArm',-.4,0,-1.5);rotate('rightHand',0,.15,-.2)
+     rotate('head',0,.06,-.08)
+    }else if(photoPose==='hip'){
+     rotate('leftUpperArm',.12,0,-.8);rotate('leftLowerArm',-.25,0,-1.25);rotate('head',0,.1,.12)
+    }else if(photoPose==='heart'){
+     rotate('leftUpperArm',-.64,0,-.8);rotate('rightUpperArm',-.64,0,.8)
+     rotate('leftLowerArm',-.85,0,-.92);rotate('rightLowerArm',-.85,0,.92)
+     rotate('leftHand',0,.3,.12);rotate('rightHand',0,-.3,-.12)
+     rotate('head',0,0,.08)
+    }
+   }
    const em=vrm.expressionManager
    if(em){
-    if(active!==expression){if(active!=='neutral')em.setValue(active,0);if(expression!=='neutral')em.setValue(expression,.8);active=expression}
-    em.setValue('blink',ms%4800>4650?Math.sin((ms%4800-4650)/150*Math.PI):0)
+    for(const name of ['happy','angry','sad','surprised','relaxed','blinkLeft','blinkRight','blink']){
+     if(em.getExpression(name))em.setValue(name,0)
+    }
+    if(expression==='wink'){
+     if(em.getExpression('blinkLeft'))em.setValue('blinkLeft',1)
+     if(em.getExpression('happy'))em.setValue('happy',.35)
+    }else{
+     if(expression!=='neutral'&&em.getExpression(expression))em.setValue(expression,.8)
+     if(em.getExpression('blink'))em.setValue('blink',ms%4800>4650?Math.sin((ms%4800-4650)/150*Math.PI):0)
+    }
    }
    vrm.update(dt)
   }

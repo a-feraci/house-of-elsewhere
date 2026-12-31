@@ -17,6 +17,7 @@ import Hotbar from './house/Hotbar'
 import Studio from './house/Studio'
 import {useAvatar} from './avatar/useAvatar'
 import AvatarLab from './avatar/AvatarLab'
+import MemoryLens from './features/photo/MemoryLens'
 import DialogueBox from './house/DialogueBox'
 import ArcadeCabinet from './games/ArcadeCabinet'
 import {arcadeNames,type ArcadeId} from './games/arcadeRules'
@@ -64,6 +65,7 @@ function House({membership}:{membership:Membership}){
   const [state,setState] = useState<WorldState>({nearby:null,locked:false})
   const [view,setView] = useState<View>(()=>preference('house.view')==='first'?'first':'third')
   const [dialog,setDialog] = useState<Destination | 'wallet' | 'style' | 'avatar' | null>(null)
+  const [photo,setPhoto]=useState<WorldController|null>(null)
   const [failure,setFailure] = useState(false)
   const [audible,setAudible]=useState(()=>preference('house.sound')!=='off')
   const [position,locate]=useState({x:0,z:10.8})
@@ -137,8 +139,9 @@ function House({membership}:{membership:Membership}){
   },[view,room])
   useEffect(()=>{
     function close(e:KeyboardEvent){
-      if(e.key==='Escape'){setDialog(null);setHelp(false)}
-      if(e.key.toLowerCase()==='m'&&!e.repeat&&!dialog&&!membership.recovery&&!e.metaKey&&!e.ctrlKey){
+      if(e.key==='Escape'){setDialog(null);setHelp(false);setPhoto(null)}
+      if(e.key.toLowerCase()==='p'&&!e.repeat&&!dialog&&!help&&!membership.recovery&&!failure&&!e.metaKey&&!e.ctrlKey&&!(e.target as HTMLElement)?.closest?.('input,textarea,select')){if(document.pointerLockElement)document.exitPointerLock();const current=controller.current;setPhoto(x=>x?null:current);return}
+      if(e.key.toLowerCase()==='m'&&!photo&&!e.repeat&&!dialog&&!membership.recovery&&!e.metaKey&&!e.ctrlKey){
         if(document.pointerLockElement)document.exitPointerLock()
         locate(controller.current?.position()??{x:0,z:10.8})
         setHelp(x=>!x)
@@ -146,7 +149,7 @@ function House({membership}:{membership:Membership}){
     }
     window.addEventListener('keydown',close)
     return ()=>window.removeEventListener('keydown',close)
-  },[dialog,membership.recovery])
+  },[dialog,help,membership.recovery,photo,failure])
   const openMembership=()=>{if(document.pointerLockElement)document.exitPointerLock();setDialog('terminal');setHelp(false)}
   const travel=(next:RoomId)=>{if(next==='gaming')visitStop('elevator',room);if(document.activeElement instanceof HTMLButtonElement)document.activeElement.blur();if(document.pointerLockElement)document.exitPointerLock();setState({nearby:null,locked:false});setFailure(false);setDialog(null);setHelp(false);setRoom(next);if(!data.visited.includes(next))update({visited:[...data.visited,next]})}
   const startTour=(mode:ControlMode)=>{setPendingTour(mode);setHelp(false);setDialog('style')}
@@ -172,11 +175,11 @@ function House({membership}:{membership:Membership}){
   },[data.slots,data.found,data.look.carryClue])
   useEffect(()=>{
     const key=(e:KeyboardEvent)=>{
-      if(dialog||help||membership.recovery||e.repeat||e.ctrlKey||e.metaKey||(e.target as HTMLElement)?.closest?.('input,textarea,select'))return
+      if(photo||dialog||help||membership.recovery||e.repeat||e.ctrlKey||e.metaKey||(e.target as HTMLElement)?.closest?.('input,textarea,select'))return
       if(/^[1-5]$/.test(e.key)){e.preventDefault();activateSlot(Number(e.key)-1)}
     }
     window.addEventListener('keydown',key);return ()=>window.removeEventListener('keydown',key)
-  },[dialog,help,membership.recovery,activateSlot])
+  },[photo,dialog,help,membership.recovery,activateSlot])
   const speaker=dialog&&dialog in dialogue?dialogue[dialog as keyof typeof dialogue]:null
   const quest=speaker?offered(dialog as Destination):undefined
   const arcade=dialog&&dialog in arcadeNames?dialog as ArcadeId:null
@@ -190,7 +193,7 @@ function House({membership}:{membership:Membership}){
   const terminalOpen=dialog==='terminal'||membership.recovery
   const toggleHelp=()=>{if(document.pointerLockElement)document.exitPointerLock();locate(controller.current?.position()??{x:0,z:10.8});setHelp(x=>!x)}
   return (
-    <main className="elsewhere">
+    <main className={'elsewhere'+(photo?' photo-active':'')}>
       <div inert={Boolean(dialog||help||membership.recovery)}>
       <div ref={host} className="world-host"/>
       <div className="vignette" aria-hidden="true"/>
@@ -227,6 +230,7 @@ function House({membership}:{membership:Membership}){
           {state.nearby?<button className="interact" onClick={()=>controller.current?.interact()}><kbd>{tour?.mode==='mobile'?'Tap':'E'}</kbd>{names[state.nearby]}</button>:<span className="explore-hint">Explore the {rooms[room]}</span>}
         </div>
         <div className="world-camera-tools">
+          <button className="hud-button" onClick={()=>{if(document.pointerLockElement)document.exitPointerLock();setPhoto(controller.current)}} title="Memory Lens (P)">◉ Photo mode</button>
           {view==='third'&&<div className="orbit-buttons" aria-label="Third-person camera controls">
             <button className="hud-button" title="Front view (F)" onClick={()=>controller.current?.frontCamera()}><span aria-hidden="true">◎</span> Front view</button>
             <button className="hud-button" title="Re-center camera (C)" onClick={()=>controller.current?.recenterCamera()}><span aria-hidden="true">↻</span> Re-center</button>
@@ -235,6 +239,7 @@ function House({membership}:{membership:Membership}){
         </div>
       </footer>}
       </div>
+      {photo&&!dialog&&!help&&!membership.recovery&&!failure&&<MemoryLens world={photo} imported={worldAvatarStatus.startsWith('Imported avatar active')} onClose={()=>setPhoto(null)}/>}
       {(dialog||help||membership.recovery)&&<div className={'overlay'+(speaker?' dialogue-overlay':'')} onClick={()=>{setDialog(null);setHelp(false)}}>
         <section className={terminalOpen?'modal membership-modal':walletOpen?'modal wallet-modal':game||arcade?'modal game-modal':help||dialog==='style'||dialog==='avatar'||dialog==='counter'?'modal book':'modal'} role="dialog" aria-modal="true" aria-label={terminalOpen?'Membership terminal':walletOpen?'Credit wallet':title} onClick={e=>e.stopPropagation()}>
           <div className="modal-top"><span>{terminalOpen?'MEMBERSHIP TERMINAL':walletOpen?'PLAYER WALLET':game||arcade?'FATE//SYSTEM':title}</span>{(game||arcade)&&soundButton}{!membership.recovery&&<button autoFocus className="close" onClick={()=>{setDialog(null);setHelp(false)}} aria-label="Close">×</button>}</div>
